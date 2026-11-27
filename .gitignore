@@ -1,0 +1,17 @@
+# environments
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+
+# large or local-only data (SPEC section 10)
+data/
+runs/
+submissions/
+submit/
+checkpoints/
+.fab_operator
+.fab_scratch/
+*.pt
+!results/**

@@ -1,0 +1,13 @@
+# Pinned versions used to build and test v1.0 (Python 3.11).
+# PyTorch is NOT reinstalled on Colab or Kaggle: their preinstalled CUDA build is used
+# and its exact version is recorded in every run's env.json (SPEC section 11).
+# Locally install the CPU build with:
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0 torchvision==0.29.2
+torch==2.15.0
+torchvision==0.29.2
+numpy==2.4.6
+pyyaml==6.0.4
+matplotlib==3.11.2
+scipy==1.17.1
+pandas==3.1.1
+pytest==9.2.0

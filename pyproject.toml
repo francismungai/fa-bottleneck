@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fab"
+version = "1.0.0"
+description = "Where does random feedback break? Controlled study of FA and DFA in narrow and deep MLPs."
+requires-python = ">=3.10"
+# Lower bounds only, so `pip install -e .` on Colab/Kaggle keeps the preinstalled
+# GPU build of torch. Exact pins for local use are in requirements.txt.
+dependencies = [
+    "numpy>=1.24",
+    "torch>=2.0",
+    "torchvision>=0.15",
+    "pyyaml>=6.0",
+    "matplotlib>=3.7",
+    "scipy>=1.10",
+    "pandas>=2.0",
+    "pytest>=7.0",
+]
+
+[project.scripts]
+fab = "fab.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "slow: long-running tests (30-epoch baseline sanity)",
+]
