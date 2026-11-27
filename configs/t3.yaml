@@ -1,0 +1,11 @@
+# Tier 3: AE-k autoencoders (SPEC section 7).
+tier: t3
+title: "Tier 3: autoencoders AE-k"
+families:
+  - name: ae
+    datasets: [mnist, fmnist]
+    archs: [ae-k256, ae-k128, ae-k64, ae-k32, ae-k16, ae-k8, ae-k4, ae-k2]
+    reference: ae-k256
+    methods: [bp, fa, dfa, frozen]
+    reference_grid: [0.3, 0.1, 0.03, 0.01, 0.003, 0.001]
+    seeds: [0, 1, 2]

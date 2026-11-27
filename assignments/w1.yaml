@@ -1,0 +1,5 @@
+# Worker slot w1 (project lead). Blocks run in this order.
+worker: w1
+blocks:
+  - {tier: t1, dataset: mnist}
+  - {tier: t3, dataset: mnist}

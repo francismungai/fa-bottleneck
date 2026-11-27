@@ -1,0 +1,35 @@
+# Tier 4: ablations, MNIST only, 3 seeds (SPEC section 7).
+# Each ablation runs its own reference grid at its widest setting (SPEC section 12).
+# Frozen is left out of 4a: hidden layers are untrained, so it is identical for every m
+# (DECISION D-08). 52 configurations in total.
+tier: t4
+title: "Tier 4: ablations"
+families:
+  - name: 4a-mask
+    datasets: [mnist]
+    archs: [bn-k256-mask256, bn-k256-mask64, bn-k256-mask16, bn-k256-mask4]
+    reference: bn-k256-mask256
+    methods: [bp, fa, dfa]
+    reference_grid: [0.3, 0.1, 0.03, 0.01, 0.003, 0.001]
+    seeds: [0, 1, 2]
+  - name: 4b-relu
+    datasets: [mnist]
+    archs: [bn-k256-relu, bn-k32-relu, bn-k4-relu]
+    reference: bn-k256-relu
+    methods: [bp, fa, dfa, frozen]
+    reference_grid: [0.3, 0.1, 0.03, 0.01, 0.003, 0.001]
+    seeds: [0, 1, 2]
+  - name: 4c-adam
+    datasets: [mnist]
+    archs: [bn-k256-adam, bn-k32-adam, bn-k4-adam]
+    reference: bn-k256-adam
+    methods: [bp, fa, dfa, frozen]
+    reference_grid: [0.01, 0.001, 0.0001]
+    seeds: [0, 1, 2]
+  - name: 4d-position
+    datasets: [mnist]
+    archs: [bn-k8-pos1, bn-k8-pos2, bn-k8-pos3, bn-k8-pos4]
+    reference: bn-k8-pos3     # all settings have k = 8; position 3 is the BN-8 layout (DECISION D-11)
+    methods: [bp, fa, dfa, frozen]
+    reference_grid: [0.3, 0.1, 0.03, 0.01, 0.003, 0.001]
+    seeds: [0, 1, 2]

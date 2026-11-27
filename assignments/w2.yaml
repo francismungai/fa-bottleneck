@@ -1,0 +1,5 @@
+# Worker slot w2. Blocks run in this order.
+worker: w2
+blocks:
+  - {tier: t1, dataset: fmnist}
+  - {tier: t3, dataset: fmnist}

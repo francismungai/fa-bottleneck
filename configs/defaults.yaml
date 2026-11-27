@@ -1,0 +1,10 @@
+# Settings shared by every run (SPEC sections 3, 6 and 8).
+epochs: 30
+batch_size: 128
+momentum: 0.9          # SGD with momentum 0.9, no Nesterov, no weight decay
+pilot_seed: 100        # learning-rate pilots; never enter results tables
+probe_steps: [0, 10, 30, 100, 300, 1000]   # plus the end of every epoch
+readout:               # M7 linear readout
+  lr: 0.001
+  batch: 256
+  epochs: 20

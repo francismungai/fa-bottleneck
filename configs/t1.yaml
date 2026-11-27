@@ -1,0 +1,11 @@
+# Tier 1: BN-k bottleneck classifiers (SPEC section 7).
+tier: t1
+title: "Tier 1: bottleneck classifiers BN-k"
+families:
+  - name: bn
+    datasets: [mnist, fmnist]
+    archs: [bn-k256, bn-k128, bn-k64, bn-k32, bn-k16, bn-k8, bn-k4, bn-k2]
+    reference: bn-k256
+    methods: [bp, fa, dfa, frozen]
+    reference_grid: [0.3, 0.1, 0.03, 0.01, 0.003, 0.001]
+    seeds: [0, 1, 2, 3, 4]

@@ -1,0 +1,11 @@
+# Tier 2: D-L depth classifiers (SPEC section 7).
+tier: t2
+title: "Tier 2: depth classifiers D-L"
+families:
+  - name: depth
+    datasets: [mnist, fmnist]
+    archs: [d-2, d-4, d-6, d-8, d-12]
+    reference: d-4
+    methods: [bp, fa, dfa, frozen]
+    reference_grid: [0.3, 0.1, 0.03, 0.01, 0.003, 0.001]
+    seeds: [0, 1, 2, 3, 4]
