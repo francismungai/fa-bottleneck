@@ -14,4 +14,4 @@ checkpoints/
 .fab_operator
 .fab_scratch/
 *.pt
-!results/**
+.fab_colab_session.json

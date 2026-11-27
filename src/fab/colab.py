@@ -1,0 +1,385 @@
+"""`fab colab`: run a worker's assignment on Colab Pro from WSL through Google's Colab CLI
+(SPEC section 12). Written against `colab --help` of google-colab-cli 0.8.0.
+
+Remote steps go through `colab exec` (Python sent to the runtime's kernel over stdin), so no
+SSH key is needed. The code reaches the runtime as a `git bundle` of the release tag, uploaded
+with `colab upload` and cloned there, so the repository need not be public and no GitHub
+token is needed on Colab (DECISION D-20).
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from . import env as envmod
+from . import fileio, paths
+
+SESSION = "fab"
+PULL_SESSION = "fab-pull"
+REMOTE_REPO = "/content/fa-bottleneck"
+REMOTE_BUNDLE = "/content/fa-bottleneck.bundle"
+REMOTE_RUNS = str(paths.COLAB_DRIVE_ROOT)
+REMOTE_PID = "/content/fab_run.pid"
+POLL_SECONDS = 600
+STATE_FILE = paths.REPO_ROOT / ".fab_colab_session.json"
+
+
+def compute_config() -> dict:
+    p = paths.CONFIG_DIR / "compute.json"
+    return fileio.read_json(p) if p.exists() else {}
+
+
+class Colab:
+    """Thin wrapper around the `colab` executable. In dry-run mode every command is printed
+    in order and nothing is executed (SPEC section 9, test 14)."""
+
+    def __init__(self, dry_run: bool = False, say=print, exe: str = "colab"):
+        self.dry_run = dry_run
+        self.say = say
+        self.exe = exe
+        self.commands: list[str] = []
+
+    def __call__(self, *args: str, stdin: str | None = None, check: bool = True, timeout: float | None = None,
+                 label: str = "", retries: int = 0) -> subprocess.CompletedProcess:
+        cmd = [self.exe, *args]
+        shown = " ".join(shlex.quote(c) for c in cmd)
+        if stdin is not None:
+            shown += f"   <<< python: {label or 'remote code'}"
+        self.commands.append(shown)
+        if self.dry_run:
+            self.say(f"$ {shown}")
+            if stdin is not None:
+                for line in stdin.strip().splitlines():
+                    self.say(f"    | {line}")
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+        attempt = 0
+        while True:
+            try:
+                r = subprocess.run(cmd, input=stdin, capture_output=True, text=True, timeout=timeout)
+            except subprocess.TimeoutExpired as exc:
+                r = subprocess.CompletedProcess(cmd, 124, stdout=exc.stdout or "", stderr="timeout")
+            if r.returncode == 0 or attempt >= retries:
+                break
+            attempt += 1
+            self.say(f"  colab command failed (attempt {attempt}/{retries}), retrying in 30 s: {r.stderr.strip()[-200:]}")
+            time.sleep(30)
+        if check and r.returncode != 0:
+            raise SystemExit(f"`{shown}` failed ({r.returncode}):\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
+        return r
+
+    def exec_py(self, session: str, code: str, label: str, timeout_s: float = 0, check=True, retries=0, env=None):
+        args = ["exec", "-s", session, "--timeout", str(timeout_s)]
+        for k, v in (env or {}).items():
+            args += ["--env", f"{k}={v}"]
+        return self(*args, stdin=code, label=label, check=check, retries=retries)
+
+
+# ---------------------------------------------------------------- remote code snippets
+def _py(lines: str, **params) -> str:
+    head = "".join(f"{k} = {json.dumps(v)}\n" for k, v in params.items())
+    return head + lines.strip() + "\n"
+
+
+REMOTE_SETUP = """
+import os, subprocess, sys
+def sh(cmd, cwd=None):
+    print("+", cmd, flush=True)
+    r = subprocess.run(cmd, shell=True, cwd=cwd, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    print(r.stdout[-4000:], flush=True)
+    if r.returncode != 0:
+        raise SystemExit(f"remote command failed: {cmd}")
+if os.path.exists(REPO):
+    sh(f"rm -rf {REPO}")
+sh(f"git clone --quiet {BUNDLE} {REPO}")
+sh(f"git checkout --quiet {REF}", cwd=REPO)
+sh("pip install --quiet -e .", cwd=REPO)
+open(os.path.join(REPO, ".fab_operator"), "w").write(OPERATOR + "\\n")
+sh("python -c 'import torch; print(torch.__version__, torch.cuda.get_device_name(0) if torch.cuda.is_available() else \\"no GPU\\")'")
+print("SETUP_OK")
+"""
+
+REMOTE_CHECK = """
+import subprocess, sys
+env = dict(__import__("os").environ, FAB_PLATFORM="colab", FAB_RUNS_DIR=RUNS, FAB_COLAB_CLI_VERSION=CLI)
+r = subprocess.run([sys.executable, "-m", "fab", "check", "--worker", WORKER] + EXTRA, cwd=REPO, env=env)
+print("CHECK_EXIT", r.returncode)
+if r.returncode != 0:
+    raise SystemExit("fab check failed on the runtime; see the output above")
+"""
+
+REMOTE_LAUNCH = """
+import os, subprocess, sys
+os.makedirs(RUNS, exist_ok=True)
+env = dict(os.environ, FAB_PLATFORM="colab", FAB_RUNS_DIR=RUNS, FAB_COLAB_CLI_VERSION=CLI, PYTHONUNBUFFERED="1")
+log = open(LOG, "a")
+p = subprocess.Popen([sys.executable, "-m", "fab", "run"] + ARGS, cwd=REPO, env=env,
+                     stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+open(PID, "w").write(str(p.pid))
+print("LAUNCHED pid", p.pid, "log", LOG)
+"""
+
+REMOTE_POLL = """
+import os, subprocess, sys
+alive = False
+if os.path.exists(PID):
+    pid = int(open(PID).read())
+    try:
+        os.kill(pid, 0)
+        alive = os.path.exists(f"/proc/{pid}") and "zombie" not in open(f"/proc/{pid}/status").read().lower()
+    except OSError:
+        alive = False
+print("RUN_ALIVE", alive)
+if os.path.exists(LOG):
+    print("".join(open(LOG).readlines()[-8:]))
+env = dict(os.environ, FAB_PLATFORM="colab", FAB_RUNS_DIR=RUNS)
+r = subprocess.run([sys.executable, "-m", "fab", "status", "--worker", WORKER], cwd=REPO, env=env,
+                   capture_output=True, text=True)
+print(r.stdout[-3000:])
+"""
+
+REMOTE_STOP_RUN = """
+import os, signal
+if os.path.exists(PID):
+    pid = int(open(PID).read())
+    try:
+        os.killpg(pid, signal.SIGINT)
+        print("sent SIGINT to", pid)
+    except OSError as e:
+        print("no running fab run:", e)
+"""
+
+REMOTE_PACKAGE = """
+import os, subprocess, sys
+env = dict(os.environ, FAB_PLATFORM="colab", FAB_RUNS_DIR=RUNS)
+for w in WORKERS:
+    subprocess.run([sys.executable, "-m", "fab", "package", "--worker", w], cwd=REPO, env=env)
+"""
+
+REMOTE_LIST_ZIPS = """
+import glob, os, json
+out = {}
+for w in WORKERS:
+    sub = os.path.join(RUNS, w, "submit")
+    zips = sorted(glob.glob(os.path.join(sub, f"{w}_*.zip")))
+    res = [z for z in zips if "_results_" in z]
+    ck = [z for z in zips if "_ckpts_" in z]
+    out[w] = (res[-1:] if res else []) + ck
+print("ZIPS_JSON " + json.dumps(out))
+"""
+
+
+# ---------------------------------------------------------------- helpers
+def _ensure_mount_code() -> str:
+    return "import os\nprint('DRIVE_OK', os.path.isdir('/content/drive/MyDrive'))\n"
+
+
+def parse_balance(text: str) -> float | None:
+    """Best-effort parse of `colab usage` output for the compute-unit balance."""
+    for line in text.splitlines():
+        if re.search(r"balance|remaining|available", line, re.I):
+            m = re.findall(r"(\d+(?:\.\d+)?)", line)
+            if m:
+                return float(m[0])
+    return None
+
+
+def session_exists(colab: Colab, name: str) -> bool:
+    r = colab("sessions", check=False)
+    return bool(re.search(rf"(^|\s|\b){re.escape(name)}(\s|$|\b)", r.stdout or "", re.M))
+
+
+def _cli_version() -> str:
+    try:
+        r = subprocess.run(["colab", "version"], capture_output=True, text=True, timeout=30)
+        m = re.search(r"(\d+\.\d+\.\d+)", r.stdout + r.stderr)
+        return m.group(1) if m else "unknown"
+    except Exception:
+        return "unknown"
+
+
+def _bundle(ref: str, dry_run: bool, say) -> Path:
+    path = Path(tempfile.gettempdir()) / "fa-bottleneck.bundle"
+    cmd = ["git", "bundle", "create", str(path), ref]
+    if dry_run:
+        say(f"# local: {' '.join(cmd)}")
+        return path
+    subprocess.run(cmd, cwd=paths.REPO_ROOT, check=True, capture_output=True)
+    return path
+
+
+def _save_state(d: dict) -> None:
+    fileio.write_json(STATE_FILE, d)
+
+
+def _load_state() -> dict:
+    return fileio.read_json(STATE_FILE) if STATE_FILE.exists() else {}
+
+
+# ---------------------------------------------------------------- commands
+def start(workers: list[str], parallel: int, hours: float, gpu: str, keep: bool, dry_run: bool,
+          allow_dev: bool, skip_check: bool = False, poll_seconds: int = POLL_SECONDS, say=print) -> None:
+    colab = Colab(dry_run=dry_run, say=say)
+    worker_arg = ",".join(workers) if len(workers) < 3 else "all"
+    release = envmod.release_label(allow_dev=allow_dev) if not dry_run else (envmod.release_tag() or "v1.0")
+    ref = release if not release.startswith("dev-") else (envmod._git("rev-parse", "--abbrev-ref", "HEAD") or "HEAD")
+    operator = envmod.operator_name() or "unknown"
+    cli = "dry-run" if dry_run else _cli_version()
+    comp = compute_config()
+
+    # 1. compute-unit balance
+    r = colab("usage", check=False)
+    if not dry_run:
+        bal = parse_balance(r.stdout + r.stderr)
+        rate = comp.get("cu_per_hour", {}).get(gpu.upper())
+        need = hours * rate if rate else None
+        say(f"compute units: balance {bal}, need about {need} for {hours} h on {gpu}")
+        if bal is None or need is None:
+            raise SystemExit("could not read the compute-unit balance or rate; see `colab usage` "
+                             "and configs/compute.json")
+        if bal < need:
+            raise SystemExit(f"balance {bal} is below the {need:.1f} units needed for {hours} h on {gpu}; "
+                             "lower --hours or buy units")
+        spr = comp.get("seconds_per_run", {}).get(f"{gpu.upper()}_p{parallel}")
+        if spr:
+            say(f"expected throughput: about {3600 / spr:.0f} runs/hour (Phase 0 timing)")
+
+    # 2. allocate, refusing if a `fab` runtime exists
+    if session_exists(colab, SESSION) and not dry_run:
+        raise SystemExit(f"a Colab runtime named {SESSION!r} already exists; a slot must never run twice. "
+                         "Use `fab colab status` or `fab colab stop`.")
+    colab("new", "-s", SESSION, "--gpu", gpu)
+    # 3. Drive
+    colab("drivemount", "-s", SESSION)
+    colab.exec_py(SESSION, _ensure_mount_code(), "confirm Drive is mounted", timeout_s=120)
+    # 4. code at the release tag, check, then launch in the background
+    bundle = _bundle(ref, dry_run, say)
+    colab("upload", "-s", SESSION, str(bundle), REMOTE_BUNDLE)
+    colab.exec_py(SESSION, _py(REMOTE_SETUP, REPO=REMOTE_REPO, BUNDLE=REMOTE_BUNDLE, REF=ref, OPERATOR=operator),
+                  "clone the release, pip install -e .", timeout_s=0)
+    extra = ["--allow-dev"] if release.startswith("dev-") else []
+    if not skip_check:
+        colab.exec_py(SESSION, _py(REMOTE_CHECK, REPO=REMOTE_REPO, RUNS=REMOTE_RUNS, CLI=cli, WORKER=worker_arg,
+                                   EXTRA=extra), "fab check", timeout_s=0)
+    log = f"{REMOTE_RUNS}/colab_{envmod.utc_stamp()}.log"
+    args = ["--worker", worker_arg, "--parallel", str(parallel), "--hours", str(hours)] + extra
+    colab.exec_py(SESSION, _py(REMOTE_LAUNCH, REPO=REMOTE_REPO, RUNS=REMOTE_RUNS, CLI=cli, LOG=log, PID=REMOTE_PID,
+                               ARGS=args), "launch fab run in the background", timeout_s=120)
+    if not dry_run:
+        _save_state({"session": SESSION, "workers": workers, "worker_arg": worker_arg, "log": log, "gpu": gpu,
+                     "started": envmod.utc_now(), "parallel": parallel, "hours": hours, "keep": keep})
+    # 5. poll
+    watch(colab, worker_arg, workers, log, keep, poll_seconds=poll_seconds, dry_run=dry_run, say=say)
+
+
+def watch(colab: Colab, worker_arg: str, workers: list[str], log: str, keep: bool, poll_seconds: int = POLL_SECONDS,
+          dry_run: bool = False, say=print) -> None:
+    poll = _py(REMOTE_POLL, PID=REMOTE_PID, LOG=log, REPO=REMOTE_REPO, RUNS=REMOTE_RUNS, WORKER=worker_arg)
+    if dry_run:
+        colab.exec_py(SESSION, poll, f"poll progress (repeated every {poll_seconds // 60} minutes)", timeout_s=300)
+        _finish(colab, workers, keep, dry_run, say)
+        return
+    say(f"watching runtime {SESSION!r}; Ctrl+C detaches without stopping it "
+        f"(reattach: python -m fab colab watch)")
+    try:
+        while True:
+            r = colab.exec_py(SESSION, poll, "poll", timeout_s=300, check=False, retries=10)
+            out = (r.stdout or "") + (r.stderr or "")
+            say(f"--- {envmod.utc_now()}\n{out.strip()}")
+            if "RUN_ALIVE False" in out:
+                say("fab run has finished on the runtime")
+                _finish(colab, workers, keep, dry_run, say)
+                return
+            if r.returncode != 0:
+                say("poll failed (network?); retrying next cycle")
+            time.sleep(poll_seconds)
+    except KeyboardInterrupt:
+        say("\ndetached; the runtime keeps running. Check with `python -m fab colab status`.")
+
+
+def _finish(colab: Colab, workers, keep, dry_run, say):
+    # fab run packages at its end; package again so the newest log is included
+    colab.exec_py(SESSION, _py(REMOTE_PACKAGE, REPO=REMOTE_REPO, RUNS=REMOTE_RUNS, WORKERS=workers),
+                  "fab package", timeout_s=0, check=False)
+    if keep:
+        say("--keep given: the runtime is left running; release it with `python -m fab colab stop`")
+        return
+    colab("stop", "-s", SESSION, check=False)
+    if not dry_run:
+        STATE_FILE.unlink(missing_ok=True)
+    say("runtime released. Next: python -m fab colab pull")
+
+
+def status(say=print) -> None:
+    colab = Colab(say=say)
+    st = _load_state()
+    r = colab("status", "-s", SESSION, check=False)
+    say((r.stdout or r.stderr).strip())
+    if r.returncode != 0:
+        say(f"no runtime named {SESSION!r} is running")
+        return
+    if st:
+        r = colab.exec_py(SESSION, _py(REMOTE_POLL, PID=REMOTE_PID, LOG=st["log"], REPO=REMOTE_REPO,
+                                       RUNS=REMOTE_RUNS, WORKER=st["worker_arg"]), "status", timeout_s=300,
+                          check=False)
+        say((r.stdout or "").strip())
+
+
+def watch_cmd(say=print) -> None:
+    st = _load_state()
+    if not st:
+        raise SystemExit("no fab colab session recorded on this machine")
+    watch(Colab(say=say), st["worker_arg"], st["workers"], st["log"], st.get("keep", False), say=say)
+
+
+def pull(workers: list[str], dry_run: bool = False, say=print) -> list[Path]:
+    """Download the newest zips from the Drive submit folders into submissions/<slot>/."""
+    colab = Colab(dry_run=dry_run, say=say)
+    use = SESSION
+    created = False
+    if dry_run or not session_exists(colab, SESSION):
+        use = PULL_SESSION
+        colab("new", "-s", use)
+        colab("drivemount", "-s", use)
+        created = True
+    r = colab.exec_py(use, _py(REMOTE_LIST_ZIPS, RUNS=REMOTE_RUNS, WORKERS=workers), "list newest zips", timeout_s=300)
+    got = []
+    m = re.search(r"ZIPS_JSON (.*)", r.stdout or "")
+    listing = json.loads(m.group(1)) if m else ({w: [f"{REMOTE_RUNS}/{w}/submit/<newest>.zip"] for w in workers}
+                                                if dry_run else {})
+    for w, files in listing.items():
+        dest = paths.SUBMISSIONS_DIR / w
+        if not dry_run:
+            dest.mkdir(parents=True, exist_ok=True)
+        for f in files:
+            local = dest / Path(f).name
+            if local.exists():
+                continue
+            colab("download", "-s", use, f, str(local))
+            got.append(local)
+    if created:
+        colab("stop", "-s", use, check=False)
+    say(f"downloaded {len(got)} zip(s) into submissions/. Next (lead): python -m fab collect submissions/")
+    return got
+
+
+def stop(dry_run: bool = False, say=print) -> None:
+    colab = Colab(dry_run=dry_run, say=say)
+    st = _load_state()
+    workers = st.get("workers", ["w1", "w2", "w3"])
+    colab.exec_py(SESSION, _py(REMOTE_STOP_RUN, PID=REMOTE_PID), "stop the background fab run", timeout_s=120,
+                  check=False)
+    if not dry_run:
+        time.sleep(20)
+    colab.exec_py(SESSION, _py(REMOTE_PACKAGE, REPO=REMOTE_REPO, RUNS=REMOTE_RUNS, WORKERS=workers), "fab package",
+                  timeout_s=0, check=False)
+    colab("stop", "-s", SESSION, check=False)
+    if not dry_run:
+        STATE_FILE.unlink(missing_ok=True)
+    say("runtime released")

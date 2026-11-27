@@ -1,0 +1,5 @@
+{
+  "description": "Compute-unit rates and Phase 0 timings used by `fab colab start` and the projections in PROGRESS.md. seconds_per_run is wall-clock seconds per finished run at a given --parallel (key <GPU>_p<N>); null until measured in Phase 0.",
+  "cu_per_hour": {"T4": 1.2, "L4": null},
+  "seconds_per_run": {}
+}
