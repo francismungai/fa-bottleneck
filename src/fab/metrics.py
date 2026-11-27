@@ -156,8 +156,9 @@ def linear_readout(net: MLP, data, seed: int, lr=1e-3, batch=256, epochs=20) -> 
             idx = order[i : i + batch]
             y = data.train_y[idx]
             logits = torch.bmm(Xtr[:, idx, :], W) + b  # (L, B, 10)
-            # sum over layers of each layer's mean cross-entropy
-            loss = F.cross_entropy(logits.permute(1, 2, 0), y[:, None].expand(-1, L)) * L
+            # Sum over layers of each layer's mean cross-entropy: the mean over all L*B rows times L.
+            # Flattened to 2-D because the 3-D form (nll_loss2d) has no deterministic CUDA kernel.
+            loss = F.cross_entropy(logits.reshape(-1, 10), y.repeat(L)) * L
             opt.zero_grad(set_to_none=True)
             loss.backward()
             opt.step()

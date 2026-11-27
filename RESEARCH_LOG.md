@@ -173,3 +173,20 @@ with one batched matmul gives identical accuracies in 7.5 s and 20 s.
 uv tool) cannot read its OAuth token because no OS keyring backend exists in WSL, so every command starts a
 new browser login and aborts when no code is entered. Check 1 has not passed yet. A likely fix is adding the
 `keyrings.alt` file backend to the CLI's environment and logging in once; awaiting the owner's approval.
+
+### 2026-11-27 BUG: M7 readout failed on CUDA under deterministic mode
+Introduced in the readout rewrite (commit 7daa3c2's parent series, `metrics.linear_readout`), found on the first
+Colab T4 timing run: the readout's 3-D `cross_entropy` uses `nll_loss2d`, which has no deterministic CUDA
+kernel, so every classifier main run ended `failed` on GPU (pilots and autoencoders, which have no readout, were
+fine). CPU tests could not see it. Fixed by flattening the logits to 2-D (identical mathematics; the
+separate-heads equivalence test still passes). No study runs were affected (none had started). `fab check` runs
+the smoke test and calibration on the GPU, which would have caught it on any worker's GPU.
+
+### 2026-11-27 OBSERVATION: Colab CLI Phase 0 checks (T4)
+Check 1 (login from WSL) passes after adding `keyrings.alt` to the CLI's uv tool environment (owner approved)
+and one interactive login; later commands reuse the stored token. Check 2: a T4 allocates in about 15 s, but
+`colab drivemount` hangs at Google's Drive credential-propagation step when run from a script (no prompt is
+visible); pending an interactive test by the owner. Check 3 passes: a process launched with
+`start_new_session=True` through `colab exec` keeps running after the command returns. Check 4 passes: with no
+contact at all for 6 minutes the background job went from 1 to 19 finished runs, so the poller is not required
+for the runtime to keep working over a short disconnect. The runtime reported torch 2.14.1+cu130 on Python 3.13.
