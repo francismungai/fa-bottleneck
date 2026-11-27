@@ -1,0 +1,14 @@
+{
+  "id": "<kaggle user>/fa-bottleneck-<slots>",
+  "title": "fa-bottleneck-<slots>",
+  "code_file": "kaggle_runner.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "accelerator": "nvidia-t4x2",
+  "dataset_sources": ["<kaggle user>/fa-bottleneck-state"],
+  "competition_sources": [],
+  "kernel_sources": []
+}

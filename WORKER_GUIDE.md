@@ -1,0 +1,131 @@
+# Worker guide
+
+**The project in three sentences.** We test how narrow and how deep a plain neural network can get
+before learning with *random feedback* (feedback alignment, FA, and direct feedback alignment, DFA) stops
+working, compared with ordinary backpropagation (BP). Every experiment is a short, fully seeded training
+run on MNIST or Fashion-MNIST, and the study is split into three slots (w1, w2, w3) that anyone can run.
+You run your slot with a few commands; the lead collects everyone's zips and builds the results.
+
+**Shared Drive folder for submissions:**
+> **TODO (lead): paste the link to the shared Google Drive folder `fa-bottleneck-submissions/` here.**
+
+**Contact:** the project lead (Kirk Mungai). Report any failed `fab check`, any error you cannot fix with the
+table below, and when you finish or stop.
+
+## 1. Which platform
+
+| You have | Use |
+|---|---|
+| A browser and a Google account | **Colab in the browser** (`notebooks/colab_runner.ipynb`): easiest, results land on your Google Drive |
+| Colab Pro, and Linux, macOS or Windows with WSL | **Colab CLI** (`python -m fab colab start`), section 4 |
+| A Kaggle account | **Kaggle** (fallback; the GPU queue can take hours), `notebooks/kaggle_runner.ipynb` |
+| A machine with Python 3.11 | **Local**: the commands in section 3 |
+
+Expected speed (from Phase 0 timing): see PROGRESS.md, "Compute".
+
+## 2. Your slot
+
+| Slot | Runs, in order | Runs |
+|---|---|---|
+| w1 | Tier 1 MNIST, then Tier 3 MNIST | about 445 |
+| w2 | Tier 1 Fashion-MNIST, then Tier 3 Fashion-MNIST | about 445 |
+| w3 | Tier 2 (both datasets), then Tier 4 | about 600 |
+
+Never run a slot that someone else is running. To take over a slot that has been started, restore its newest
+results zip first (section 3) and tell its previous operator to stop.
+
+## 3. Commands (any platform with a terminal)
+
+```
+# one-time setup
+git clone https://github.com/francismungai/fa-bottleneck.git
+cd fa-bottleneck
+git checkout v1.0                      # the tag in assignments/RELEASE
+pip install -e .
+
+# before your first run: tests, a 2-epoch smoke run and the calibration check (about 5-10 min)
+python -m fab check --worker w2 --operator "Your Name"
+
+# run your slot; stops starting new runs after --hours, then writes your submission zips
+python -m fab run --worker w2 --hours 5            # add --parallel 2 on a GPU
+
+# progress
+python -m fab status --worker w2
+
+# make submission zips by hand (run does this at the end of every session)
+python -m fab package --worker w2
+
+# new session without your old run folder (e.g. a new machine): restore first
+python -m fab restore --worker w2 path/to/w2_results_<time>.zip
+```
+
+`fab run` is safe to stop at any time (Ctrl+C or a lost session): finished runs are kept and skipped next
+time; the run in progress starts again from the beginning.
+
+## 4. Colab Pro from a terminal (Colab CLI)
+
+```
+pip install google-colab-cli           # or: uv tool install google-colab-cli
+colab usage                            # first use opens a login link; paste the code it shows
+
+python -m fab colab start --worker w2 --parallel 2 --hours 10 --gpu T4
+python -m fab colab status             # from another terminal
+python -m fab colab pull               # download your zips into submissions/w2/
+python -m fab colab stop               # release the runtime so it stops using compute units
+```
+
+`colab start` keeps polling every 10 minutes. Ctrl+C detaches without stopping the runtime;
+`python -m fab colab watch` reattaches. Results are written to `MyDrive/fa-bottleneck-runs/<slot>/` either way.
+> **TODO (Phase 0 check 4):** whether a run survives a 5-minute network disconnect, and so whether the poller
+> must stay running, will be written here.
+
+## 5. Running from WSL on Windows
+
+The Colab CLI and long runs work from WSL, but WSL and VS Code can disconnect, and a disconnected terminal
+kills whatever was running in it. Run every long command inside **tmux**, which keeps it alive in the
+background:
+
+```
+mkdir -p ~/fab-tmux-logs
+tmux ls                                                   # is a session for this job already running?
+tmux new-session -d -s fab-w2 'python -m fab colab start --worker w2 --parallel 2 --hours 10 --gpu T4 2>&1 | tee ~/fab-tmux-logs/fab-w2.log'
+tmux attach -t fab-w2                                     # watch it
+#   detach again (leave it running): press Ctrl+b, release, then press d
+tmux attach -t fab-w2                                     # reattach later, from any terminal
+tail -f ~/fab-tmux-logs/fab-w2.log                        # or just read the log
+```
+
+Never start a second session for the same job; check `tmux ls` first.
+
+**Keep Windows awake while plugged in** (the runtime is kept alive from your laptop):
+Settings -> System -> Power & battery -> Screen and sleep -> "When plugged in, put my device to sleep after":
+**Never**. Leave the laptop plugged in. Closing the lid may still sleep it: Control Panel -> Power Options ->
+"Choose what closing the lid does" -> When plugged in: **Do nothing**.
+
+If WSL itself restarts, tmux sessions are lost too. Finished runs are safe (on Drive, or in your run folder);
+start the same command again and it continues.
+
+## 6. Submitting
+
+After every session, and at least once a day, upload the two newest zips
+(`<slot>_results_<time>.zip` and `<slot>_ckpts_<time>.zip`) to your folder in the shared Drive folder above.
+Results zips are cumulative, so the newest one replaces older ones; checkpoint zips are incremental, so upload
+every one. Never push to git. **Tier 1 zips are due by Nov 30.**
+
+Where `fab` writes them: Colab `MyDrive/fa-bottleneck-runs/<slot>/submit/`, Kaggle `/kaggle/working/submit/`,
+local `submit/`.
+
+## 7. When something fails
+
+| Problem | What to do |
+|---|---|
+| `Refusing to start: HEAD is not at release tag` | `git checkout v1.0` (or the tag in assignments/RELEASE); undo local edits with `git status` / `git restore .` |
+| `fab check` calibration FAIL (difference above 1%) | Stop. Send the lead the CHECK entry from your log (`<run folder>/<slot>/LOG.md`) |
+| `fab check` tests FAILED | Stop and send the lead the output |
+| Session ended mid-run | Start the same command again; finished runs are skipped |
+| Runs show `failed` in `fab status` | Note it in your log, tell the lead; `fab run --retry-failed` reruns them |
+| Runs show `diverged` | Normal for some learning rates; nothing to do |
+| Out of GPU memory with `--parallel` | Restart with a smaller `--parallel` |
+| Colab CLI asks to log in every time (WSL) | Install the keyring file backend: `uv tool install --force google-colab-cli --with keyrings.alt`, then log in once |
+
+Write anything unusual in your log, `<run folder>/<slot>/LOG.md` (`fab check` and `fab run` also add entries there).
