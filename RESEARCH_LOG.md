@@ -1,0 +1,175 @@
+# Research log
+
+Dated journal (SPEC section 14). Entries are never edited or deleted; corrections are new
+entries. Types: DECISION, DEVIATION, BUG, OBSERVATION, FAILURE, SESSION. Decision IDs (D-xx)
+are referenced from the code.
+
+### 2026-11-27 DECISION D-01: PROPOSAL.md is not created
+SPEC section 10 lists `PROPOSAL.md`, but the project owner instructed that it is not part of this
+repository. Nothing in the code depends on it.
+
+### 2026-11-27 DECISION D-02: Python and package versions
+Python 3.11.18 locally, in a `uv` virtual environment (`.venv`), with the CPU build of torch 2.15.0.
+`pyproject.toml` accepts Python >= 3.10 and gives lower bounds only, so `pip install -e .` on Colab and
+Kaggle keeps their preinstalled CUDA build of torch (SPEC section 11 allows this for torch). Colab's
+Python is not 3.11; the actual Python and torch versions are recorded in every run's `env.json`.
+`requirements.txt` pins the exact local versions.
+
+### 2026-11-27 DECISION D-03: run folder layout
+SPEC section 10 says `runs/<tier>/<run_id>/` and section 12 says the run folder is per worker. Runs live in
+`<runs root>/<worker>/<tier>/<run_id>/`. `FAB_RUNS_DIR` sets the runs root (default `runs/` locally,
+`MyDrive/fa-bottleneck-runs/` on Colab, `/kaggle/working/runs/` on Kaggle).
+
+### 2026-11-27 DECISION D-04: worker logs live in the run folder
+SPEC section 14 says `check` and `run` append to `logs/<worker>.md`, which is in git, while section 11 says
+`check` and `run` refuse to start with local changes; the second command would always refuse. The worker log is
+kept at `<runs root>/<worker>/LOG.md` (on Drive for Colab), included in every results zip, and `collect`
+copies the newest one into `logs/<worker>.md`.
+
+### 2026-11-27 DECISION D-05: dependencies
+numpy, torch, torchvision, pyyaml, matplotlib, scipy (t-distribution intervals), pandas (aggregation) and
+pytest. Approved by the project owner.
+
+### 2026-11-27 DECISION D-06: learning-rate ladder and selection details
+`lr_ref / 3` and `3 * lr_ref` fall off the reference grid (e.g. 0.1 / 3 = 0.0333). The local grid instead uses
+one step either side on the 1-3 ladder (..., 1, 0.3, 0.1, 0.03, 0.01, ...), which is the reference grid's own
+spacing; approved by the project owner. The edge extension happens at most once; if the extended rate is again
+best, it is accepted. Selection metric: best-epoch validation accuracy for classifiers (ties -> lower validation
+loss), best-epoch validation MSE for autoencoders; remaining ties go to the lower learning rate. Diverged and
+failed pilots rank worst; if all are, the lowest rate is chosen and the case shows in T9.
+
+### 2026-11-27 DECISION D-07: names in run IDs
+Datasets are `mnist` and `fmnist`. Tier 4 variants are encoded in the architecture field:
+`bn-k256-mask<m>` (4a), `bn-k<k>-relu` (4b), `bn-k<k>-adam` (4c), `bn-k8-pos<p>` (4d).
+
+### 2026-11-27 DECISION D-08: Tier 4 composition (52 configurations)
+The owner allowed all four methods in Tier 4. Frozen is kept in 4b, 4c and 4d but left out of 4a: with hidden
+layers untrained, a Frozen run is identical for every mask size m, so it would add four copies of the same
+configuration. 4a: 4 x 3 = 12; 4b: 3 x 4 = 12; 4c: 3 x 4 = 12; 4d: 4 x 4 = 16; total 52.
+
+### 2026-11-27 DECISION D-09: mask ablation 4a
+The mask is drawn once per run from a fourth random stream, seed `3000 + seed` (same mask for every method with
+that seed). Masked units' incoming weights and bias get a zero update; their error signals still flow to lower
+layers. BP runs are masked identically, and the 4a gap is measured against masked BP, mirroring how physical
+width affects BP too. Alignment probes (M1, M2, M6) compare the rule's unmasked signal with BP's.
+
+### 2026-11-27 DECISION D-10: ablation 4b (ReLU)
+He-uniform initialisation for hidden-layer weights only; the output layer and all feedback matrices stay
+Glorot-uniform (SPEC section 4 says feedback is always Glorot). The derivative is the ReLU step function. M5
+(saturation) is reported as the fraction of exactly-zero activations, since |h| > 0.99 means nothing for ReLU.
+
+### 2026-11-27 DECISION D-11: ablation 4d reference grid
+All 4d settings have k = 8, so there is no "widest" setting. The reference grid runs at position 3, which is
+the standard BN-8 layout.
+
+### 2026-11-27 DECISION D-12: M7 linear readout details
+Readout weights start at zero; batches are shuffled with a fifth stream, seed `5000 + seed`. The readouts of
+all layers are trained together with separate parameters, which is mathematically identical to training them
+one by one (each layer has its own loss term; Adam is per element); a test confirms identical accuracies.
+Readouts use the final weights (end of training). Pilot runs (seed 100) skip M7, since they never enter
+results tables.
+
+### 2026-11-27 DECISION D-13: reported epoch and AE gap sign
+The headline test metric is the one at the best-validation epoch (D-06 metric); the final epoch is also
+recorded. M7, M8, M9 and the checkpoints use the final weights. For autoencoders the gap to BP is
+`method MSE - BP MSE`, so a positive gap means worse, matching the classifier convention.
+
+### 2026-11-27 DECISION D-14: scratch folder on Colab
+On Colab a run is written to local disk (`/content/fab_scratch`) and copied into the Drive run folder when it
+finishes, with `DONE` written last. This keeps Drive traffic small and never leaves a half-written run on
+Drive. Elsewhere runs write straight into the run folder, every file via a temporary name and rename.
+
+### 2026-11-27 DECISION D-15: divergence and failures
+Divergence is checked every 50 steps on the accumulated training loss and at every epoch end (training,
+validation and test loss); a non-finite value stops the run as `diverged`. A Python exception during a run
+records `failed`, and `DONE` is still written so the run is not retried forever; `fab run --retry-failed`
+reruns failed runs. A process that dies (no `DONE`) is rerun at the next start.
+
+### 2026-11-27 DECISION D-16: how --parallel claims runs
+One parent process plans, writes the `LOCK` claim in the run folder and hands the run to one of N long-lived
+worker processes (assigned to GPUs in turn). This avoids processes racing to create lock files on Google
+Drive's file system. Stale `LOCK` files are cleared at every start.
+
+### 2026-11-27 DECISION D-17: hypothesis verdict rules
+Each hypothesis is evaluated in cells with a paired 95% t-interval by seed. A cell is supported if the interval
+excludes zero in the predicted direction, refuted if it excludes zero the other way, inconclusive otherwise.
+A hypothesis is supported if all cells are supported, refuted if any is refuted. Cells: H1 per dataset (FA gap
+at k=8 minus gap at k=256); H2 per dataset (final M1 averaged over k in {16,8,4,2} and layers 1-2, FA minus
+DFA); H3 per dataset and method (final layer-1 M1 at L=12 minus L=2); H4 per setting (k=2, L=12), dataset and
+method, supported if the interval of (accuracy - Frozen) lies entirely below 2 points, refuted if entirely at
+or above 2; H4 overall is supported if supported at k=2 or at L=12 (the hypothesis says "or"); H5 per method
+(gap to masked BP at m=4 minus at m=256). Approved by the project owner.
+
+### 2026-11-27 DECISION D-18: PCA baseline
+Computed by `aggregate.py` from the datasets themselves (mean-centred PCA with k components fitted on the
+50,000 training images, test MSE in the same preprocessed space as the autoencoder loss), cached in
+`results/tables/pca_baseline.csv`. It is the one number not derived from run files, because it involves no
+training.
+
+### 2026-11-27 DECISION D-19: supplementary tables
+F4 and F11 need per-step and per-epoch curves that T1-T11 do not hold, so aggregation also writes
+S1 `t1_alignment_curves.csv`, S2 `t1_val_curves.csv` and S3 `pca_baseline.csv`. F9 is drawn directly from the
+`recon.png` files of seed-0 Tier 3 runs. `runs.csv` (one row per run) feeds the reproducibility appendix.
+
+### 2026-11-27 DECISION D-20: getting the code onto Colab
+`fab colab start` makes a `git bundle` of the release tag locally, uploads it with `colab upload` and clones it
+on the runtime. The repository need not be public and no GitHub token is needed on Colab. All remote steps use
+`colab exec` (Python sent to the kernel), so no SSH key is needed. Repository URL for the README and
+notebooks: https://github.com/francismungai/fa-bottleneck.
+
+### 2026-11-27 DECISION D-21: fixed learning rates for checks
+Test 11 (baseline sanity) tries lr 0.03, then 0.1, then 0.01, and passes as soon as one reaches the threshold;
+it turns probes and readout off for speed. The calibration run (BP, MNIST, BN-256, seed 0, 2 epochs) uses lr
+0.03. `fab check` runs the whole test suite, including the two 30-epoch test-11 runs.
+
+### 2026-11-27 DECISION D-22: development mode
+`check`, `run` and `colab start` accept `--allow-dev` for Phase 0 work before the release tag exists. Such runs
+are labelled `dev-<commit>[-dirty]` and `collect` rejects them.
+
+### 2026-11-27 DECISION D-23: submission zips
+Results zips are cumulative (every finished run of the slot plus its log), so the newest one is enough to
+restore. Checkpoint zips are incremental: each holds only checkpoints not in an earlier checkpoint zip of the
+slot. `FAB_SUBMIT_DIR` overrides the submit folder.
+
+### 2026-11-27 DECISION D-24: releases after a bug fix
+SPEC section 12 says `collect` rejects runs from another release, but also that after a fix (e.g. v1.1) workers
+rerun only the affected runs. `assignments/RERUN_<tag>.yaml` therefore lists `release`, `supersedes` and
+`runs`. `collect` accepts the current release plus superseded releases, except for runs listed for rerun, which
+must come from the new release. `fab run` moves a superseded run into `<worker>/archive/<UTC time>/` before
+rerunning it.
+
+### 2026-11-27 DECISION D-25: merge with an incomplete inventory
+`fab merge` reports missing or duplicated runs and continues, so a partial analysis (e.g. Tier 1 on Nov 30) is
+possible; `fab merge --strict` stops instead. Missing runs show in T10.
+
+### 2026-11-27 DECISION D-26: numerical details of the probes
+Cosines are computed in float64 from the float32 tensors. M2's per-example standard deviation is the
+population SD. A per-example cosine with a zero vector is undefined and dropped. M8 uses the sample covariance
+of the probe-set activations.
+
+### 2026-11-27 DECISION D-27: probe and epoch numbering
+Epoch records are numbered 1-30 and carry the step count at the end of the epoch (391 steps per epoch). A probe's
+`epoch` field is the number of completed epochs (0 for steps 0-300, 2 for step 1,000).
+
+### 2026-11-27 DECISION D-28: extra command `fab calibrate`
+Lead only. Computes the calibration run's final validation loss, and with `--write` records it in
+`configs/calibration.json`. Not in SPEC section 12, but needed to produce the value `check` compares against.
+
+### 2026-11-27 DECISION D-29: dossier prose
+`dossier.py` builds every generated part now. Prose sections are read from `report/prose/<name>.md`, marked as
+agent-written, and appear as clearly marked placeholders until written in Phase 3.
+
+### 2026-11-27 DECISION D-30: Kaggle
+`fab kaggle` is not built (deferred). `kaggle/` holds only the kernel-metadata template from the file layout,
+and `notebooks/kaggle_runner.ipynb` is the browser route.
+
+### 2026-11-27 OBSERVATION: M7 readout cost
+A first readout implementation re-ran the network for every readout batch and took 28 s for BN-8 and 37 s for
+D-12 on the lead's CPU, longer than training itself. Precomputing the activations once and training all heads
+with one batched matmul gives identical accuracies in 7.5 s and 20 s.
+
+### 2026-11-27 OBSERVATION: Colab CLI login from WSL (Phase 0 check 1)
+`colab usage` and `colab sessions` fail from this WSL shell: the CLI (google-colab-cli 0.8.0, installed as a
+uv tool) cannot read its OAuth token because no OS keyring backend exists in WSL, so every command starts a
+new browser login and aborts when no code is entered. Check 1 has not passed yet. A likely fix is adding the
+`keyrings.alt` file backend to the CLI's environment and logging in once; awaiting the owner's approval.
