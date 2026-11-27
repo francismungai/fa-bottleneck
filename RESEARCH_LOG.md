@@ -190,3 +190,29 @@ visible); pending an interactive test by the owner. Check 3 passes: a process la
 `start_new_session=True` through `colab exec` keeps running after the command returns. Check 4 passes: with no
 contact at all for 6 minutes the background job went from 1 to 19 finished runs, so the poller is not required
 for the runtime to keep working over a short disconnect. The runtime reported torch 2.14.1+cu130 on Python 3.13.
+
+### 2026-11-27 OBSERVATION: Phase 0 timing (10 standard real runs, 30 epochs, full probes and readout)
+Source: `python -m fab.timing`; raw files in runs/phase0_timing/ (not in git), summary in configs/compute.json.
+Lead's laptop CPU (i7-1165G7): 50.5 s per run at --parallel 1 (Frozen 26 s, D-12 126 s). Colab T4 (torch
+2.14.1+cu130, Python 3.13, 2 vCPUs): steady-state 24.5 s per run at --parallel 1, 20.1 s at 2, 19.6 s at 3; the
+small networks are limited by CPU/Python overhead, not the GPU, so more processes give little. Compute-unit rates
+measured with `colab usage` while allocated: T4 1.24 CU/h, L4 2.33 CU/h. Projected whole study (about 1,780 runs
+including an assumed extension pilot for half the configurations): 8.4 h and 10.4 CU on one T4 at --parallel 3
+(171 runs per CU), 8.7 h / 10.8 CU at --parallel 2, 10.3 h / 12.8 CU at --parallel 1; 24 h on the laptop CPU.
+Well under the 40 GPU-hour limit in SPEC section 7, so no seed cuts are needed.
+
+### 2026-11-27 FAILURE: L4 timing runtime lost
+The L4 timing runtime (session `fab-timing`) disappeared about 25 minutes after allocation, at about 22:55 UTC,
+after 26 of 30 timing runs; its kernel then returned 404 and its timing files were lost with the VM. Partial
+evidence (one surviving per-run time, 25.7 s vs 24.5 s on the T4, and progress counts matching the T4's pace)
+shows the L4 is no faster for these networks while costing 1.9x the T4 rate, so the L4 timing was not repeated.
+Possibly related: another L4 runtime on the account, not created by this session, appeared around then. This
+shows a runtime can vanish without warning; run folders on Drive (or packaged zips) are what preserve results.
+
+### 2026-11-27 DECISION D-31: recommended Colab setting
+Colab T4 at --parallel 2 for workers (164 runs per CU; --parallel 3 adds about 4% for more memory and CPU
+contention). L4 and faster GPUs are not worth their rate for this study.
+
+### 2026-11-27 OBSERVATION: correction to the BUG entry above
+The readout code with the CUDA problem was introduced in commit 5e50932 (metrics.py), not in the commit named
+in that entry.

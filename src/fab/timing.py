@@ -144,12 +144,11 @@ def project(files: list[Path], say=print) -> dict:
     cu = fileio.read_json(Path(__file__).resolve().parents[2] / "configs" / "compute.json").get("cu_per_hour", {})
     out = {}
     for r in recs:
+        # Per-run times are measured while N processes share the machine, so in a long sweep N runs
+        # finish every per-run time: steady-state throughput = N / per-run time. (Dividing by the
+        # 10-run batch's wall clock would also count the idle tail at its end.)
         fit = _fit(r["runs"])
-        speedup = 1.0
-        # parallel throughput relative to the sum of individual run times
-        tot_individual = sum(x["seconds"] for x in r["runs"] if x["seconds"])
-        if tot_individual:
-            speedup = tot_individual / r["wall_seconds"]
+        speedup = float(r["parallel"])
         per = {}
         for w, c in mix.items():
             secs = sum(n * (fit.get(k, fit.get("cls_main"))[0] + fit.get(k, fit.get("cls_main"))[1] * L)
@@ -163,7 +162,7 @@ def project(files: list[Path], say=print) -> dict:
                     "total_cu": total_h * rate if rate else None,
                     "runs_per_cu": (sum(p["runs"] for p in per.values()) / (total_h * rate)) if rate else None,
                     "wall_seconds_per_run": r["wall_seconds_per_run"], "speedup_vs_serial": speedup}
-        say(f"\n{key}: {r['wall_seconds_per_run']:.1f} s per run (wall), throughput x{speedup:.2f} vs one at a time")
+        say(f"\n{key}: {r['wall_seconds_per_run']:.1f} s per run (wall), steady-state: {speedup:.0f} runs per per-run time")
         for w, p in per.items():
             say(f"  {w}: about {p['runs']} runs, {p['hours']:.1f} h" + (f", {p['hours'] * rate:.1f} CU" if rate else ""))
         say(f"  total: {total_h:.1f} h" + (f", {total_h * rate:.1f} compute units, "

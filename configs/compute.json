@@ -1,5 +1,14 @@
 {
-  "description": "Compute-unit rates and Phase 0 timings used by `fab colab start` and the projections in PROGRESS.md. seconds_per_run is wall-clock seconds per finished run at a given --parallel (key <GPU>_p<N>); null until measured in Phase 0.",
-  "cu_per_hour": {"T4": 1.2, "L4": null},
-  "seconds_per_run": {}
+  "description": "Compute-unit rates and Phase 0 timings used by `fab colab start` and the projections in PROGRESS.md. seconds_per_run: steady-state wall-clock seconds per finished run for the 10 standard runs of fab.timing at a given --parallel (key <GPU>_p<N>) = mean per-run time / N.",
+  "cu_per_hour": {
+    "T4": 1.24,
+    "L4": 2.33
+  },
+  "seconds_per_run": {
+    "T4_p1": 24.5,
+    "T4_p2": 20.1,
+    "T4_p3": 19.6,
+    "CPU_i7-1165G7_p1": 50.5
+  },
+  "cu_per_hour_source": "measured 2026-11-27 with `colab usage` while a runtime was allocated"
 }
