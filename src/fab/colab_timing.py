@@ -95,7 +95,7 @@ def main(argv=None):
         say(colab.exec_py(SESSION, GPU_INFO, "gpu info", timeout_s=120).stdout.strip())
         if not a.skip_drive:
             t1 = time.time()
-            r = colab("drivemount", "-s", SESSION, check=False, timeout=600)
+            r = colab("drivemount", "-s", SESSION, check=False, timeout=180)
             say(f"drivemount rc={r.returncode}: {(r.stdout + r.stderr).strip()[-500:]}")
             w = colab.exec_py(SESSION, DRIVE_CHECK, "write a file to Drive", timeout_s=120, check=False)
             ok = "DRIVE_WRITE_OK" in (w.stdout or "")

@@ -64,7 +64,10 @@ class Colab:
             try:
                 r = subprocess.run(cmd, input=stdin, capture_output=True, text=True, timeout=timeout)
             except subprocess.TimeoutExpired as exc:
-                r = subprocess.CompletedProcess(cmd, 124, stdout=exc.stdout or "", stderr="timeout")
+                so = exc.stdout or ""
+                if isinstance(so, bytes):
+                    so = so.decode(errors="replace")
+                r = subprocess.CompletedProcess(cmd, 124, stdout=so, stderr=f"timed out after {timeout} s")
             if r.returncode == 0 or attempt >= retries:
                 break
             attempt += 1
