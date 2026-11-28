@@ -246,3 +246,15 @@ mounted Drive after approval, found no zips (none exist yet) and released the ru
 ### 2026-11-28 DECISION D-32: release v1.0
 Phase 0 is complete and v1.0 is tagged at the owner's go-ahead. The shared Drive submissions link is added to
 WORKER_GUIDE.md on main after the tag; it is documentation only and does not change any run.
+
+### 2026-11-28 OBSERVATION: `fab check` at v1.0 passes on a Colab T4; calibration matches the CPU value
+At the owner's go-ahead, a T4 runtime (`fab-calcheck`, no Drive, results on the runtime's disk, no study runs)
+installed v1.0 and ran `fab check --worker w1`: 57 tests passed in 145 s, smoke run ok, calibration 0.115016 vs
+the lead's 0.115016 (difference 0.000% at the printed precision), estimated 26 s per 30-epoch run. Colab's torch
+is 2.14.1+cu130, not the pinned 2.15.0; this did not matter. Runtime stopped afterwards (about 0.7 T4-hours).
+
+### 2026-11-28 FAILURE: a `colab exec` call hung on the client side
+In the same session the first `colab exec` (the setup step) hung for 25 minutes on the laptop while the runtime
+reported IDLE and had not received the code; rerun by hand, the same step took 19 s. `fab colab` at v1.0 gives
+its `colab exec` calls no local time limit, so such a hang would stall `fab colab start` (and, in the polling
+loop, could leave a finished runtime allocated). Fix proposed to the owner; not changed at v1.0.
