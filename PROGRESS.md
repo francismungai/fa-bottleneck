@@ -4,7 +4,7 @@ Last updated: 2026-11-27 17:35 local (WSL), see `git log`
 ## Phase status
 | Phase | Status | Notes |
 |---|---|---|
-| 0. Build | Nearly done | All code and 57 tests pass; timing done; waiting on the Drive link and the tag |
+| 0. Build | Done | Tagged v1.0 on 2026-11-28; 57 tests pass; timing and Colab checks recorded. Drive link still to add |
 | 1. Hand-off | Not started | |
 | 2. Runs | Not started | No sweep may start before every section 9 test passes and v1.0 is tagged |
 | 3. Merge and analysis | Not started | |
@@ -30,7 +30,7 @@ Last updated: 2026-11-27 17:35 local (WSL), see `git log`
 | Calibration value in configs/calibration.json | done: 0.11501606553792953, confirmed by the owner and recorded 2026-11-28 (three identical runs) |
 | Colab T4 (and L4) timing at --parallel 1, 2, 3; four Colab CLI checks | T4 done; L4 runtime lost mid-timing (partial); checks 1, 3, 4 pass; check 2 fails as worded (Drive needs one browser approval per new runtime): DEVIATION, `fab colab` mount made interactive |
 | Per-slot time and compute-unit projection | done (below) |
-| Release tag v1.0, push | waiting for owner |
+| Release tag v1.0, push | tagged 2026-11-28 at the owner's go-ahead |
 
 ## Runs
 | Worker | Tier | Planned | Done | Diverged | Failed | Remaining |
@@ -58,9 +58,8 @@ The whole study fits well under SPEC section 7's 40 GPU-hour limit; no seed cuts
 None: no study runs yet.
 
 ## Blockers and open questions for the project owner
-1. Paste the shared Drive submissions link into WORKER_GUIDE.md.
-2. Say when to push and tag v1.0.
+1. Share the Drive submissions folder with the team and give its link for WORKER_GUIDE.md.
 
 ## Next steps
-1. Optional: try the interactive Drive approval for real with `python -m fab colab pull --worker w1` (CPU runtime).
-2. Push, tag v1.0 (owner's go-ahead), then Phase 1 hand-off: each worker passes `fab check`.
+1. Phase 1 hand-off: each worker clones v1.0 and passes `fab check`.
+2. Phase 2: start the sweeps (lead runs from a checkout of v1.0, which the release check requires).

@@ -238,3 +238,11 @@ CLI's exit code cannot be trusted. Everything after the mount is unattended as s
 workers to stay at the keyboard for the first minutes of each start (and to attach to tmux at once). The
 alternative, keeping runs on the runtime's disk and pulling zips at the end, was not adopted: a lost runtime
 (as with the L4 on 2026-11-27) would lose the whole session's runs.
+
+### 2026-11-28 OBSERVATION: interactive Drive approval works end to end
+The owner ran `python -m fab colab pull --worker w1`: it allocated a CPU runtime, showed the Drive approval link,
+mounted Drive after approval, found no zips (none exist yet) and released the runtime.
+
+### 2026-11-28 DECISION D-32: release v1.0
+Phase 0 is complete and v1.0 is tagged at the owner's go-ahead. The shared Drive submissions link is added to
+WORKER_GUIDE.md on main after the tag; it is documentation only and does not change any run.
