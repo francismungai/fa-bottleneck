@@ -221,3 +221,20 @@ in that entry.
 The project owner confirmed the calibration value. `python -m fab calibrate --write` gave final validation loss
 0.11501606553792953 (BP, MNIST, BN-256, seed 0, 2 epochs, lr 0.03) on the lead's CPU (i7-1165G7, torch 2.15.0+cpu),
 the same value as the two earlier runs. Recorded in configs/calibration.json with a 1% tolerance.
+
+### 2026-11-28 OBSERVATION: Colab check 2 (Drive mount) fails as worded
+SPEC section 15 check 2: "A T4 runtime can be allocated and Drive mounted without a browser prompt each time."
+Tested with CPU runtimes (the mount step does not depend on the GPU). On a new runtime `colab drivemount` prints
+a Google consent link and waits for Enter; the owner approved it and Drive mounted. A second mount on the same
+runtime needed no approval. A further new runtime, mounted with no one to approve, asked again and failed with
+HTTP 400 from Google's credential step, while `colab drivemount` still exited with code 0. So Drive needs one
+browser approval per new runtime. This also explains the earlier scripted hang (OBSERVATION above).
+
+### 2026-11-28 DEVIATION: `fab colab start` and `fab colab pull` need one Drive approval per runtime
+SPEC section 12 describes `fab colab start` as unattended after launch and section 15 assumes no browser prompt.
+Because of check 2, the Drive mount step now runs in the user's terminal (not captured), so they see the link,
+approve it and press Enter; it is then confirmed by checking `/content/drive/MyDrive` on the runtime, because the
+CLI's exit code cannot be trusted. Everything after the mount is unattended as specified. WORKER_GUIDE.md tells
+workers to stay at the keyboard for the first minutes of each start (and to attach to tmux at once). The
+alternative, keeping runs on the runtime's disk and pulling zips at the end, was not adopted: a lost runtime
+(as with the L4 on 2026-11-27) would lose the whole session's runs.

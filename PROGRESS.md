@@ -4,7 +4,7 @@ Last updated: 2026-11-27 17:35 local (WSL), see `git log`
 ## Phase status
 | Phase | Status | Notes |
 |---|---|---|
-| 0. Build | Nearly done | All code and 57 tests pass; timing done; waiting on Drive-mount check, Drive link, tag |
+| 0. Build | Nearly done | All code and 57 tests pass; timing done; waiting on the Drive link and the tag |
 | 1. Hand-off | Not started | |
 | 2. Runs | Not started | No sweep may start before every section 9 test passes and v1.0 is tagged |
 | 3. Merge and analysis | Not started | |
@@ -28,7 +28,7 @@ Last updated: 2026-11-27 17:35 local (WSL), see `git log`
 | WORKER_GUIDE.md (with WSL/tmux section, Drive-link placeholder), README.md | done; Drive link still a TODO for the lead |
 | 10 timed real runs on this machine | done: 50.5 s per run (CPU) |
 | Calibration value in configs/calibration.json | done: 0.11501606553792953, confirmed by the owner and recorded 2026-11-28 (three identical runs) |
-| Colab T4 (and L4) timing at --parallel 1, 2, 3; four Colab CLI checks | T4 done; L4 runtime lost mid-timing (partial); checks 1, 3, 4 pass (4 written into WORKER_GUIDE); check 2 (Drive mount) needs an interactive test by the owner |
+| Colab T4 (and L4) timing at --parallel 1, 2, 3; four Colab CLI checks | T4 done; L4 runtime lost mid-timing (partial); checks 1, 3, 4 pass; check 2 fails as worded (Drive needs one browser approval per new runtime): DEVIATION, `fab colab` mount made interactive |
 | Per-slot time and compute-unit projection | done (below) |
 | Release tag v1.0, push | waiting for owner |
 
@@ -58,10 +58,9 @@ The whole study fits well under SPEC section 7's 40 GPU-hour limit; no seed cuts
 None: no study runs yet.
 
 ## Blockers and open questions for the project owner
-1. Colab check 2: run `colab drivemount` once interactively to see whether Drive needs a consent prompt each time.
-2. Paste the shared Drive submissions link into WORKER_GUIDE.md.
-3. Say when to push and tag v1.0.
+1. Paste the shared Drive submissions link into WORKER_GUIDE.md.
+2. Say when to push and tag v1.0.
 
 ## Next steps
-1. Finish check 2 with the owner.
+1. Optional: try the interactive Drive approval for real with `python -m fab colab pull --worker w1` (CPU runtime).
 2. Push, tag v1.0 (owner's go-ahead), then Phase 1 hand-off: each worker passes `fab check`.

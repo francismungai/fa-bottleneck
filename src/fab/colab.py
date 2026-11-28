@@ -77,6 +77,24 @@ class Colab:
             raise SystemExit(f"`{shown}` failed ({r.returncode}):\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
         return r
 
+    def mount_drive(self, session: str) -> None:
+        """Mount Google Drive on the runtime. Every new runtime asks once for approval in the browser
+        (Phase 0 check 2; DEVIATION in RESEARCH_LOG 2026-11-28), so this command runs in the user's own
+        terminal, not captured: they see the link, approve it and press Enter."""
+        cmd = [self.exe, "drivemount", "-s", session]
+        self.commands.append(" ".join(shlex.quote(c) for c in cmd))
+        if self.dry_run:
+            self.say(f"$ {self.commands[-1]}   (interactive: approve Drive access in the browser)")
+            self.exec_py(session, _ensure_mount_code(), "confirm Drive is mounted", timeout_s=120)
+            return
+        self.say("\nGoogle Drive needs your approval for this runtime. If a link appears below, open it in your\n"
+                 "browser (copy it if it does not open by itself), approve access, then come back and press Enter.\n")
+        subprocess.run(cmd)  # its exit code is 0 even when the mount fails, so check the mount itself
+        r = self.exec_py(session, _ensure_mount_code(), "confirm Drive is mounted", timeout_s=120)
+        if "DRIVE_OK True" not in (r.stdout or ""):
+            raise SystemExit(f"Google Drive is not mounted on runtime {session!r} (was access approved?). "
+                             f"Stop it with `colab stop -s {session}` and start again.")
+
     def exec_py(self, session: str, code: str, label: str, timeout_s: float = 0, check=True, retries=0, env=None):
         args = ["exec", "-s", session, "--timeout", str(timeout_s)]
         for k, v in (env or {}).items():
@@ -259,8 +277,7 @@ def start(workers: list[str], parallel: int, hours: float, gpu: str, keep: bool,
                          "Use `fab colab status` or `fab colab stop`.")
     colab("new", "-s", SESSION, "--gpu", gpu)
     # 3. Drive
-    colab("drivemount", "-s", SESSION)
-    colab.exec_py(SESSION, _ensure_mount_code(), "confirm Drive is mounted", timeout_s=120)
+    colab.mount_drive(SESSION)
     # 4. code at the release tag, check, then launch in the background
     bundle = _bundle(ref, dry_run, say)
     colab("upload", "-s", SESSION, str(bundle), REMOTE_BUNDLE)
@@ -349,7 +366,7 @@ def pull(workers: list[str], dry_run: bool = False, say=print) -> list[Path]:
     if dry_run or not session_exists(colab, SESSION):
         use = PULL_SESSION
         colab("new", "-s", use)
-        colab("drivemount", "-s", use)
+        colab.mount_drive(use)
         created = True
     r = colab.exec_py(use, _py(REMOTE_LIST_ZIPS, RUNS=REMOTE_RUNS, WORKERS=workers), "list newest zips", timeout_s=300)
     got = []

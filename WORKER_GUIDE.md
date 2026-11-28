@@ -74,6 +74,11 @@ python -m fab colab pull               # download your zips into submissions/w2/
 python -m fab colab stop               # release the runtime so it stops using compute units
 ```
 
+**Approve Google Drive once per runtime.** Shortly after `colab start` (and `colab pull`) begins, it shows a
+Google link and waits. Open the link in your browser (from WSL, copy it: it will not open by itself), approve
+access to your Drive, go back to the terminal and press Enter. Google asks for this on every new runtime, so
+stay at the keyboard for the first few minutes of each start. Everything after that runs unattended.
+
 `colab start` keeps polling every 10 minutes. Ctrl+C detaches without stopping the runtime;
 `python -m fab colab watch` reattaches. Results are written to `MyDrive/fa-bottleneck-runs/<slot>/` either way.
 Runs keep going if your machine loses contact: in the Phase 0 test the poller was cut off for 6 minutes and
@@ -94,7 +99,7 @@ background:
 mkdir -p ~/fab-tmux-logs
 tmux ls                                                   # is a session for this job already running?
 tmux new-session -d -s fab-w2 'python -m fab colab start --worker w2 --parallel 2 --hours 10 --gpu T4 2>&1 | tee ~/fab-tmux-logs/fab-w2.log'
-tmux attach -t fab-w2                                     # watch it
+tmux attach -t fab-w2                                     # attach now: approve the Drive link, press Enter
 #   detach again (leave it running): press Ctrl+b, release, then press d
 tmux attach -t fab-w2                                     # reattach later, from any terminal
 tail -f ~/fab-tmux-logs/fab-w2.log                        # or just read the log
