@@ -1,6 +1,19 @@
 {
   "description": "Calibration run for `fab check` (SPEC section 12): BP, MNIST, BN-256, seed 0, 2 epochs. A worker whose final validation loss differs from final_val_loss by more than 1% stops and reports to the lead. The learning rate is fixed at 0.03 (DECISION D-21). final_val_loss is recorded by the lead with `python -m fab calibrate --write`.",
-  "config": {"dataset": "mnist", "arch": "bn-k256", "method": "bp", "seed": 0, "epochs": 2, "lr": 0.03},
+  "config": {
+    "dataset": "mnist",
+    "arch": "bn-k256",
+    "method": "bp",
+    "seed": 0,
+    "epochs": 2,
+    "lr": 0.03
+  },
   "tolerance": 0.01,
-  "final_val_loss": null
+  "final_val_loss": 0.11501606553792953,
+  "recorded": {
+    "device": "CPU: 11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz",
+    "time": "2026-11-28T02:32:52Z",
+    "release_commit": "73d5275f893929f0d5369c94a6a6f08bf7a890c6",
+    "torch": "2.15.0+cpu"
+  }
 }

@@ -216,3 +216,8 @@ contention). L4 and faster GPUs are not worth their rate for this study.
 ### 2026-11-27 OBSERVATION: correction to the BUG entry above
 The readout code with the CUDA problem was introduced in commit 5e50932 (metrics.py), not in the commit named
 in that entry.
+
+### 2026-11-28 OBSERVATION: calibration value recorded
+The project owner confirmed the calibration value. `python -m fab calibrate --write` gave final validation loss
+0.11501606553792953 (BP, MNIST, BN-256, seed 0, 2 epochs, lr 0.03) on the lead's CPU (i7-1165G7, torch 2.15.0+cpu),
+the same value as the two earlier runs. Recorded in configs/calibration.json with a 1% tolerance.

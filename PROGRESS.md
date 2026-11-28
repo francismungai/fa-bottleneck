@@ -4,7 +4,7 @@ Last updated: 2026-11-27 17:35 local (WSL), see `git log`
 ## Phase status
 | Phase | Status | Notes |
 |---|---|---|
-| 0. Build | Nearly done | All code and 57 tests pass; timing done; waiting on calibration confirmation, Drive-mount check, tag |
+| 0. Build | Nearly done | All code and 57 tests pass; timing done; waiting on Drive-mount check, Drive link, tag |
 | 1. Hand-off | Not started | |
 | 2. Runs | Not started | No sweep may start before every section 9 test passes and v1.0 is tagged |
 | 3. Merge and analysis | Not started | |
@@ -27,7 +27,7 @@ Last updated: 2026-11-27 17:35 local (WSL), see `git log`
 | Colab and Kaggle runner notebooks | done (Kaggle untested: fallback route) |
 | WORKER_GUIDE.md (with WSL/tmux section, Drive-link placeholder), README.md | done; Drive link still a TODO for the lead |
 | 10 timed real runs on this machine | done: 50.5 s per run (CPU) |
-| Calibration value in configs/calibration.json | measured 0.11501606553792953 (twice, identical); waiting for owner confirmation to record |
+| Calibration value in configs/calibration.json | done: 0.11501606553792953, confirmed by the owner and recorded 2026-11-28 (three identical runs) |
 | Colab T4 (and L4) timing at --parallel 1, 2, 3; four Colab CLI checks | T4 done; L4 runtime lost mid-timing (partial); checks 1, 3, 4 pass (4 written into WORKER_GUIDE); check 2 (Drive mount) needs an interactive test by the owner |
 | Per-slot time and compute-unit projection | done (below) |
 | Release tag v1.0, push | waiting for owner |
@@ -58,11 +58,10 @@ The whole study fits well under SPEC section 7's 40 GPU-hour limit; no seed cuts
 None: no study runs yet.
 
 ## Blockers and open questions for the project owner
-1. Confirm the calibration value 0.11501606553792953 (BP, MNIST, BN-256, seed 0, 2 epochs, lr 0.03, lead's CPU).
-2. Colab check 2: run `colab drivemount` once interactively to see whether Drive needs a consent prompt each time.
-3. Paste the shared Drive submissions link into WORKER_GUIDE.md.
-4. Say when to push and tag v1.0.
+1. Colab check 2: run `colab drivemount` once interactively to see whether Drive needs a consent prompt each time.
+2. Paste the shared Drive submissions link into WORKER_GUIDE.md.
+3. Say when to push and tag v1.0.
 
 ## Next steps
-1. Record the calibration value once confirmed; finish check 2 with the owner.
+1. Finish check 2 with the owner.
 2. Push, tag v1.0 (owner's go-ahead), then Phase 1 hand-off: each worker passes `fab check`.
