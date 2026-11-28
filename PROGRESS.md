@@ -6,7 +6,7 @@ Last updated: 2026-11-27 17:35 local (WSL), see `git log`
 |---|---|---|
 | 0. Build | Done | Released as v1.0.2 on 2026-11-28 (v1.0 and v1.0.1 superseded before any runs); 62 tests pass; `fab check` passes on CPU and T4. Drive link still to add |
 | 1. Hand-off | Not started | |
-| 2. Runs | Not started | No sweep may start before every section 9 test passes and the release (v1.0.2) is tagged |
+| 2. Runs | Running | Started 2026-11-28 about 20:45 UTC by the lead: `fab colab start --worker all --parallel 2 --hours 10 --gpu T4`, release v1.0.2; 1,738 runs planned at the first poll |
 | 3. Merge and analysis | Not started | |
 | 4. Paper | Not started | |
 
