@@ -54,7 +54,7 @@ results zip first (section 3) and tell its previous operator to stop.
 # one-time setup
 git clone https://github.com/francismungai/fa-bottleneck.git
 cd fa-bottleneck
-git checkout v1.0.1                    # the tag in assignments/RELEASE (not v1.0)
+git checkout v1.0.2                    # the tag in assignments/RELEASE (not v1.0 or v1.0.1)
 pip install -e .
 
 # before your first run: tests, a 2-epoch smoke run and the calibration check (about 5-10 min)
@@ -78,15 +78,30 @@ time; the run in progress starts again from the beginning.
 
 ## 4. Colab Pro from a terminal (Colab CLI)
 
-```
-pip install google-colab-cli           # or: uv tool install google-colab-cli
-colab usage                            # first use opens a login link; paste the code it shows
+No browser needed apart from one Drive approval per start (below). Set up once:
 
-python -m fab colab start --worker w2 --parallel 2 --hours 10 --gpu T4
-python -m fab colab status             # from another terminal
-python -m fab colab pull               # download your zips into submissions/w2/
-python -m fab colab stop               # release the runtime so it stops using compute units
 ```
+git clone https://github.com/francismungai/fa-bottleneck.git && cd fa-bottleneck
+python3 -m venv .venv && .venv/bin/pip install -e .
+uv tool install google-colab-cli       # or: pip install google-colab-cli
+colab usage                            # first use opens a login link; paste the code it shows
+```
+
+Then each time (`git pull` first is fine: `colab start` always runs the tag in assignments/RELEASE, so you do
+not need to check the tag out for this route):
+
+```
+.venv/bin/python -m fab colab start --worker w2 --parallel 2 --hours 10 --gpu T4
+.venv/bin/python -m fab colab status   # from another terminal
+.venv/bin/python -m fab colab stop     # stop early: packages, downloads your zips, releases the runtime
+```
+
+When the time budget ends (or every run is done), `colab start` packages your results, **downloads the zips
+into `submissions/<slot>/`** on your machine and releases the runtime. `fab colab pull` is only needed if that
+download was missed (it starts a small CPU runtime and asks for one more Drive approval).
+
+**One slot or the whole study.** `--worker all` runs w1, w2 and w3 in one session, Tier 1 first: about 9 hours
+and 11 compute units on a T4, so `--hours 10`. Use it when nobody else is running a slot.
 
 **Approve Google Drive once per runtime.** Shortly after `colab start` (and `colab pull`) begins, it shows a
 Google link and waits. Open the link in your browser (from WSL, copy it: it will not open by itself), approve
@@ -97,8 +112,8 @@ stay at the keyboard for the first few minutes of each start. Everything after t
 `python -m fab colab watch` reattaches. Results are written to `MyDrive/fa-bottleneck-runs/<slot>/` either way.
 Runs keep going if your machine loses contact: in the Phase 0 test the poller was cut off for 6 minutes and
 the runtime went on from run 1 to run 19. You do not need to keep `colab start` attached, but do reattach
-(`python -m fab colab watch`) every few hours so that the runtime is stopped and your zips are written when
-the time budget ends.
+(`python -m fab colab watch`) every few hours: the poller is what packages, downloads your zips and releases
+the runtime when the time budget ends.
 
 `--parallel 2` on a T4 is the recommended setting (DECISION D-31). `--parallel 3` is about 4% faster but leaves
 less memory and CPU headroom.
@@ -112,7 +127,7 @@ background:
 ```
 mkdir -p ~/fab-tmux-logs
 tmux ls                                                   # is a session for this job already running?
-tmux new-session -d -s fab-w2 'python -m fab colab start --worker w2 --parallel 2 --hours 10 --gpu T4 2>&1 | tee ~/fab-tmux-logs/fab-w2.log'
+tmux new-session -d -s fab-w2 'cd ~/fa-bottleneck && .venv/bin/python -m fab colab start --worker w2 --parallel 2 --hours 10 --gpu T4 2>&1 | tee ~/fab-tmux-logs/fab-w2.log'
 tmux attach -t fab-w2                                     # attach now: approve the Drive link, press Enter
 #   detach again (leave it running): press Ctrl+b, release, then press d
 tmux attach -t fab-w2                                     # reattach later, from any terminal
@@ -137,14 +152,14 @@ start the same command again and it continues.
 Results zips are cumulative, so the newest one replaces older ones; checkpoint zips are incremental, so upload
 every one. Never push to git. **Tier 1 zips are due by Nov 30.**
 
-Where `fab` writes them: Colab `MyDrive/fa-bottleneck-runs/<slot>/submit/`, Kaggle `/kaggle/working/submit/`,
-local `submit/`.
+Where `fab` writes them: Colab notebook `MyDrive/fa-bottleneck-runs/<slot>/submit/`, Colab CLI
+`submissions/<slot>/` on your machine, Kaggle `/kaggle/working/submit/`, local `submit/`.
 
 ## 7. When something fails
 
 | Problem | What to do |
 |---|---|
-| `Refusing to start: HEAD is not at release tag` | `git checkout v1.0.1` (the tag in assignments/RELEASE); undo local edits with `git status` / `git restore .` |
+| `Refusing to start: HEAD is not at release tag` | `git checkout v1.0.2` (the tag in assignments/RELEASE); undo local edits with `git status` / `git restore .` |
 | `fab check` calibration FAIL (difference above 1%) | Stop. Send the lead the CHECK entry from your log (`<run folder>/<slot>/LOG.md`) |
 | `fab check` tests FAILED | Stop and send the lead the output |
 | Session ended mid-run | Start the same command again; finished runs are skipped |

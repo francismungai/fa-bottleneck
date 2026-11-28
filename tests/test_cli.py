@@ -25,7 +25,9 @@ def test_14_colab_dry_run_prints_commands_in_order(capsys, monkeypatch):
     cmds = [l[2:] for l in out.splitlines() if l.startswith("$ ")]
     expected_order = ["colab usage", "colab sessions", "colab new -s fab --gpu T4", "colab drivemount -s fab",
                       "colab exec -s fab", "colab upload -s fab", "colab exec -s fab", "colab exec -s fab",
-                      "colab exec -s fab", "colab exec -s fab", "colab exec -s fab", "colab stop -s fab"]
+                      "colab exec -s fab", "colab exec -s fab", "colab exec -s fab", "colab exec -s fab",
+                      "colab download -s fab", "colab download -s fab", "colab download -s fab",  # w1-w3
+                      "colab stop -s fab"]
     assert len(cmds) == len(expected_order), cmds
     for got, want in zip(cmds, expected_order):
         assert got.startswith(want), (got, want)

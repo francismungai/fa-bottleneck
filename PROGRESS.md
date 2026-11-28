@@ -4,9 +4,9 @@ Last updated: 2026-11-27 17:35 local (WSL), see `git log`
 ## Phase status
 | Phase | Status | Notes |
 |---|---|---|
-| 0. Build | Done | Released as v1.0.1 on 2026-11-28 (v1.0 superseded before any runs); 60 tests pass; `fab check` passes on CPU and T4. Drive link still to add |
+| 0. Build | Done | Released as v1.0.2 on 2026-11-28 (v1.0 and v1.0.1 superseded before any runs); 62 tests pass; `fab check` passes on CPU and T4. Drive link still to add |
 | 1. Hand-off | Not started | |
-| 2. Runs | Not started | No sweep may start before every section 9 test passes and the release (v1.0.1) is tagged |
+| 2. Runs | Not started | No sweep may start before every section 9 test passes and the release (v1.0.2) is tagged |
 | 3. Merge and analysis | Not started | |
 | 4. Paper | Not started | |
 
@@ -30,7 +30,7 @@ Last updated: 2026-11-27 17:35 local (WSL), see `git log`
 | Calibration value in configs/calibration.json | done: 0.11501606553792953, confirmed by the owner and recorded 2026-11-28 (three identical runs) |
 | Colab T4 (and L4) timing at --parallel 1, 2, 3; four Colab CLI checks | T4 done; L4 runtime lost mid-timing (partial); checks 1, 3, 4 pass; check 2 fails as worded (Drive needs one browser approval per new runtime): DEVIATION, `fab colab` mount made interactive |
 | Per-slot time and compute-unit projection | done (below) |
-| Release tag, push | v1.0 tagged and pushed 2026-11-28; v1.0.1 (Colab CLI hang fix) tagged the same day at the owner's go-ahead |
+| Release tag, push | v1.0 tagged and pushed 2026-11-28; v1.0.1 (Colab CLI hang fix) and v1.0.2 (zips downloaded at the end of `fab colab start`) tagged the same day at the owner's go-ahead |
 
 ## Runs
 | Worker | Tier | Planned | Done | Diverged | Failed | Remaining |
@@ -61,5 +61,5 @@ None: no study runs yet.
 1. Share the Drive submissions folder with the team and give its link for WORKER_GUIDE.md.
 
 ## Next steps
-1. Phase 1 hand-off: each worker clones v1.0.1 and passes `fab check`.
-2. Phase 2: start the sweeps (lead runs from a checkout of v1.0.1, which the release check requires).
+1. Phase 1 hand-off: each worker passes `fab check` (the Colab notebook does it every session) at v1.0.2 and `fab check`.
+2. Phase 2: start the sweeps. Lead: `fab colab start --worker all` from WSL (WORKER_GUIDE section 4); teammates: the Colab notebook.

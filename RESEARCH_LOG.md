@@ -276,3 +276,19 @@ SPEC section 15 names the Phase 0 tag v1.0. v1.0 was tagged and pushed, then the
 before any study run existed, so the owner approved tagging v1.0.1 and `assignments/RELEASE` now names it. v1.0
 is left in place on GitHub (deleting a pushed tag was not requested) but is superseded: workers check out v1.0.1,
 and `fab collect` accepts only the release in `assignments/RELEASE`, so a run made at v1.0 would be rejected.
+
+### 2026-11-28 DECISION D-33: `fab colab start` downloads the zips itself and needs only the tag, not a checkout
+At the owner's request to make the terminal route need as little as possible (option B of three; the owner
+declined a route without Drive, which would lose up to one poll interval of runs if a runtime died):
+1. When the run ends, and on `fab colab stop`, the zips are downloaded into `submissions/<slot>/` from the same
+   runtime before it is released. Before, the user had to run `fab colab pull`, which allocates a second runtime
+   and so needs a second Drive approval. `pull` remains for downloads that were missed.
+2. `fab colab start` no longer requires the local HEAD to be at the release tag. The runtime receives a git
+   bundle of the tag named in assignments/RELEASE, never the working copy, and its own `fab check` and `fab run`
+   still enforce HEAD-at-tag there (SPEC section 11), so every run is still made from the release. Locally it
+   only requires the tag to exist. The lead can stay on `main`. `fab run` on a local machine is unchanged.
+Only src/fab/colab.py changed (with tests); released as v1.0.2.
+
+### 2026-11-28 DEVIATION (update): the release tag is v1.0.2
+The DEVIATION above (v1.0.1 instead of v1.0) now applies to v1.0.2, tagged for D-33 before any study run.
+v1.0 and v1.0.1 stay on GitHub, superseded; `fab collect` accepts only the tag in assignments/RELEASE.

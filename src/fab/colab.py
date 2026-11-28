@@ -251,6 +251,22 @@ def _bundle(ref: str, dry_run: bool, say) -> Path:
     return path
 
 
+def _release_to_run(allow_dev: bool, dry_run: bool) -> str:
+    """The release the runtime will run. The runtime gets a bundle of the release tag itself, not this working
+    copy, so unlike `fab run` this does not need HEAD at the tag (DECISION D-33): it only needs the tag named in
+    assignments/RELEASE to exist here. The runtime's own `fab check` and `fab run` still check HEAD there."""
+    if dry_run:
+        return envmod.release_tag() or "v1.0.2"
+    if allow_dev:
+        return envmod.release_label(allow_dev=True)
+    tag = envmod.release_tag()
+    if not tag:
+        raise SystemExit("assignments/RELEASE is missing")
+    if not envmod._git("rev-parse", "--verify", "--quiet", f"refs/tags/{tag}"):
+        raise SystemExit(f"release tag {tag} is not in this clone; run `git pull --tags` and try again")
+    return tag
+
+
 def _save_state(d: dict) -> None:
     fileio.write_json(STATE_FILE, d)
 
@@ -264,7 +280,7 @@ def start(workers: list[str], parallel: int, hours: float, gpu: str, keep: bool,
           allow_dev: bool, skip_check: bool = False, poll_seconds: int = POLL_SECONDS, say=print) -> None:
     colab = Colab(dry_run=dry_run, say=say)
     worker_arg = ",".join(workers) if len(workers) < 3 else "all"
-    release = envmod.release_label(allow_dev=allow_dev) if not dry_run else (envmod.release_tag() or "v1.0")
+    release = _release_to_run(allow_dev, dry_run)
     ref = release if not release.startswith("dev-") else (envmod._git("rev-parse", "--abbrev-ref", "HEAD") or "HEAD")
     operator = envmod.operator_name() or "unknown"
     cli = "dry-run" if dry_run else _cli_version()
@@ -370,13 +386,15 @@ def _finish(colab: Colab, workers, keep, dry_run, say):
     # fab run packages at its end; package again so the newest log is included
     colab.exec_py(SESSION, _py(REMOTE_PACKAGE, REPO=REMOTE_REPO, RUNS=REMOTE_RUNS, WORKERS=workers),
                   "fab package", timeout_s=1200, check=False, retries=1)
+    # download now, on this runtime, so getting the results needs no second runtime and Drive approval
+    _download_zips(colab, SESSION, workers, dry_run, say)
     if keep:
         say("--keep given: the runtime is left running; release it with `python -m fab colab stop`")
         return
     _release(colab, SESSION, dry_run, say)
     if not dry_run:
         STATE_FILE.unlink(missing_ok=True)
-    say("Next: python -m fab colab pull")
+    say("Next (lead): python -m fab collect submissions/")
 
 
 def _release(colab: Colab, session: str, dry_run: bool, say) -> None:
@@ -423,28 +441,43 @@ def pull(workers: list[str], dry_run: bool = False, say=print) -> list[Path]:
     try:
         if created:
             colab.mount_drive(use)
-        r = colab.exec_py(use, _py(REMOTE_LIST_ZIPS, RUNS=REMOTE_RUNS, WORKERS=workers), "list newest zips",
-                          timeout_s=300, retries=2)
-        m = re.search(r"ZIPS_JSON (.*)", r.stdout or "")
-        listing = json.loads(m.group(1)) if m else ({w: [f"{REMOTE_RUNS}/{w}/submit/<newest>.zip"] for w in workers}
-                                                    if dry_run else {})
-        for w, files in listing.items():
-            dest = paths.SUBMISSIONS_DIR / w
-            if not dry_run:
-                dest.mkdir(parents=True, exist_ok=True)
-            for f in files:
-                local = dest / Path(f).name
-                if local.exists():
-                    continue
-                part = local.with_name(local.name + ".part")  # renamed only when complete, so a cut-off
-                colab("download", "-s", use, f, str(part), retries=2)  # download is fetched again next time
-                if not dry_run:
-                    os.replace(part, local)
-                got.append(local)
+        got = _download_zips(colab, use, workers, dry_run, say)
     finally:
         if created:
             _release(colab, use, dry_run, say)
-    say(f"downloaded {len(got)} zip(s) into submissions/. Next (lead): python -m fab collect submissions/")
+    say("Next (lead): python -m fab collect submissions/")
+    return got
+
+
+def _download_zips(colab: Colab, session: str, workers: list[str], dry_run: bool, say) -> list[Path]:
+    """Download the newest results zip and every checkpoint zip of each slot from the runtime's Drive submit
+    folders into submissions/<slot>/, skipping files already here."""
+    r = colab.exec_py(session, _py(REMOTE_LIST_ZIPS, RUNS=REMOTE_RUNS, WORKERS=workers), "list newest zips",
+                      timeout_s=300, check=False, retries=2)
+    m = re.search(r"ZIPS_JSON (.*)", r.stdout or "")
+    if not m and not dry_run:
+        say("WARNING: could not list the zips on the runtime; they are still on Drive. Get them later with "
+            "`python -m fab colab pull`.")
+        return []
+    listing = json.loads(m.group(1)) if m else {w: [f"{REMOTE_RUNS}/{w}/submit/<newest>.zip"] for w in workers}
+    got = []
+    for w, files in listing.items():
+        dest = paths.SUBMISSIONS_DIR / w
+        if not dry_run:
+            dest.mkdir(parents=True, exist_ok=True)
+        for f in files:
+            local = dest / Path(f).name
+            if local.exists():
+                continue
+            part = local.with_name(local.name + ".part")  # renamed only when complete, so a cut-off
+            r = colab("download", "-s", session, f, str(part), check=False, retries=2)  # download is redone
+            if dry_run or (r.returncode == 0 and part.exists()):
+                if not dry_run:
+                    os.replace(part, local)
+                got.append(local)
+            else:
+                say(f"WARNING: could not download {f}; it is still on Drive (`python -m fab colab pull` later)")
+    say(f"downloaded {len(got)} zip(s) into submissions/")
     return got
 
 
@@ -458,6 +491,7 @@ def stop(dry_run: bool = False, say=print) -> None:
         time.sleep(20)
     colab.exec_py(SESSION, _py(REMOTE_PACKAGE, REPO=REMOTE_REPO, RUNS=REMOTE_RUNS, WORKERS=workers), "fab package",
                   timeout_s=1200, check=False, retries=1)
+    _download_zips(colab, SESSION, workers, dry_run, say)
     _release(colab, SESSION, dry_run, say)
     if not dry_run:
         STATE_FILE.unlink(missing_ok=True)

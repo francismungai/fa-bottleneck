@@ -72,3 +72,22 @@ def test_failed_start_releases_the_runtime(tmp_path, monkeypatch):
     assert calls[-1] == "stop -s fab"
     assert sum(c.startswith("exec") and "--timeout 900" in c for c in calls) == 3  # setup tried 3 times
     assert not any("launch" in c for c in calls) and not (tmp_path / "state.json").exists()
+
+
+def test_start_needs_the_release_tag_not_a_checkout_of_it(monkeypatch):
+    monkeypatch.setattr(C.envmod, "release_tag", lambda: "v9.9")
+    monkeypatch.setattr(C.envmod, "_git", lambda *a: "")            # tag absent from this clone
+    with pytest.raises(SystemExit, match="git pull --tags"):
+        C._release_to_run(allow_dev=False, dry_run=False)
+    monkeypatch.setattr(C.envmod, "_git", lambda *a: "abc123")      # tag present, HEAD anywhere
+    assert C._release_to_run(allow_dev=False, dry_run=False) == "v9.9"
+
+
+def test_finish_downloads_before_releasing(tmp_path, monkeypatch):
+    exe, log = fake_colab(tmp_path, "ok")
+    monkeypatch.setattr(C, "STATE_FILE", tmp_path / "state.json")
+    monkeypatch.setattr(C.paths, "SUBMISSIONS_DIR", tmp_path / "submissions")
+    C._finish(C.Colab(exe=exe, say=lambda *a: None), ["w1"], keep=False, dry_run=False, say=lambda *a: None)
+    calls = log.read_text().splitlines()
+    assert calls[-1] == "stop -s fab"
+    assert sum(c.startswith("exec") for c in calls) == 2              # package, then list zips
