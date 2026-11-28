@@ -28,7 +28,7 @@ Last updated: 2026-11-27 17:35 local (WSL), see `git log`
 | WORKER_GUIDE.md (with WSL/tmux section, Drive-link placeholder), README.md | done; Drive link still a TODO for the lead |
 | 10 timed real runs on this machine | done: 50.5 s per run (CPU) |
 | Calibration value in configs/calibration.json | measured 0.11501606553792953 (twice, identical); waiting for owner confirmation to record |
-| Colab T4 (and L4) timing at --parallel 1, 2, 3; four Colab CLI checks | T4 done; L4 runtime lost mid-timing (partial); checks 1, 3, 4 pass; check 2 (Drive mount) needs an interactive test by the owner |
+| Colab T4 (and L4) timing at --parallel 1, 2, 3; four Colab CLI checks | T4 done; L4 runtime lost mid-timing (partial); checks 1, 3, 4 pass (4 written into WORKER_GUIDE); check 2 (Drive mount) needs an interactive test by the owner |
 | Per-slot time and compute-unit projection | done (below) |
 | Release tag v1.0, push | waiting for owner |
 
@@ -50,7 +50,8 @@ with `colab usage`: T4 1.24 CU/h, L4 2.33 CU/h. GPU-hours used so far: about 1.2
 | Colab L4 | about T4 speed (partial) | | | | | about 2x T4 | worse |
 
 Run counts are estimates: pilots depend on learning-rate selection (half the configurations are assumed to
-need one extension pilot). Best value: **T4 at --parallel 3** (171 runs per CU; --parallel 2 is within 4%).
+need one extension pilot). Best value: T4 at --parallel 3 (171 runs per CU); workers are told to use
+**T4 at --parallel 2** (164 runs per CU, within 4%, more memory and CPU headroom; DECISION D-31).
 The whole study fits well under SPEC section 7's 40 GPU-hour limit; no seed cuts needed.
 
 ## Latest findings

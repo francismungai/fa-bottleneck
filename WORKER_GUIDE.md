@@ -76,8 +76,13 @@ python -m fab colab stop               # release the runtime so it stops using c
 
 `colab start` keeps polling every 10 minutes. Ctrl+C detaches without stopping the runtime;
 `python -m fab colab watch` reattaches. Results are written to `MyDrive/fa-bottleneck-runs/<slot>/` either way.
-> **TODO (Phase 0 check 4):** whether a run survives a 5-minute network disconnect, and so whether the poller
-> must stay running, will be written here.
+Runs keep going if your machine loses contact: in the Phase 0 test the poller was cut off for 6 minutes and
+the runtime went on from run 1 to run 19. You do not need to keep `colab start` attached, but do reattach
+(`python -m fab colab watch`) every few hours so that the runtime is stopped and your zips are written when
+the time budget ends.
+
+`--parallel 2` on a T4 is the recommended setting (DECISION D-31). `--parallel 3` is about 4% faster but leaves
+less memory and CPU headroom.
 
 ## 5. Running from WSL on Windows
 
