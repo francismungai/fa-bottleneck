@@ -9,6 +9,20 @@ You run your slot with a few commands; the lead collects everyone's zips and bui
 **Shared Drive folder for submissions:**
 > **TODO (lead): paste the link to the shared Google Drive folder `fa-bottleneck-submissions/` here.**
 
+## Quick start (Colab in a browser: nothing to install)
+
+1. **Once:** open the shared folder link above in Google Drive, click the folder name, then
+   **Organize -> Add shortcut -> My Drive**.
+2. Open the runner notebook:
+   **https://colab.research.google.com/github/francismungai/fa-bottleneck/blob/main/notebooks/colab_runner.ipynb**
+3. In the settings cell, set `WORKER` to your slot (section 2) and `OPERATOR` to your name.
+4. **Runtime -> Run all.** Approve the Google Drive pop-up. Keep the tab open.
+5. If the session ends before your slot is done, open the notebook again and **Run all**; it continues where
+   it stopped. Its last cell copies your result zips into the shared folder, so there is nothing to upload.
+
+Tell the lead when you start, when you finish, and about anything marked FAIL. The rest of this guide is
+reference: other platforms, details and troubleshooting.
+
 **Contact:** the project lead (Kirk Mungai). Report any failed `fab check`, any error you cannot fix with the
 table below, and when you finish or stop.
 
@@ -27,9 +41,9 @@ Expected speed (from Phase 0 timing): see PROGRESS.md, "Compute".
 
 | Slot | Runs, in order | Runs |
 |---|---|---|
-| w1 | Tier 1 MNIST, then Tier 3 MNIST | about 445 |
-| w2 | Tier 1 Fashion-MNIST, then Tier 3 Fashion-MNIST | about 445 |
-| w3 | Tier 2 (both datasets), then Tier 4 | about 600 |
+| w1 | Tier 1 MNIST, then Tier 3 MNIST | about 510 (about 2.5 T4-hours) |
+| w2 | Tier 1 Fashion-MNIST, then Tier 3 Fashion-MNIST | about 510 (about 2.5 T4-hours) |
+| w3 | Tier 2 (both datasets), then Tier 4 | about 760 (about 4.5 T4-hours) |
 
 Never run a slot that someone else is running. To take over a slot that has been started, restore its newest
 results zip first (section 3) and tell its previous operator to stop.
@@ -117,7 +131,8 @@ start the same command again and it continues.
 
 ## 6. Submitting
 
-After every session, and at least once a day, upload the two newest zips
+**Colab notebook:** its last cell does this for you (run it again at any time to copy the newest zips).
+**Every other platform:** after every session, and at least once a day, upload the two newest zips
 (`<slot>_results_<time>.zip` and `<slot>_ckpts_<time>.zip`) to your folder in the shared Drive folder above.
 Results zips are cumulative, so the newest one replaces older ones; checkpoint zips are incremental, so upload
 every one. Never push to git. **Tier 1 zips are due by Nov 30.**
@@ -136,6 +151,8 @@ local `submit/`.
 | Runs show `failed` in `fab status` | Note it in your log, tell the lead; `fab run --retry-failed` reruns them |
 | Runs show `diverged` | Normal for some learning rates; nothing to do |
 | Out of GPU memory with `--parallel` | Restart with a smaller `--parallel` |
+| Notebook: "shared folder not found" | Do Quick start step 1, then run the last cell again |
+| Notebook: `GPU: NONE` | Runtime -> Change runtime type -> T4 GPU, then Run all (no GPU free: try later) |
 | Colab CLI asks to log in every time (WSL) | Install the keyring file backend: `uv tool install --force google-colab-cli --with keyrings.alt`, then log in once |
 
 Write anything unusual in your log, `<run folder>/<slot>/LOG.md` (`fab check` and `fab run` also add entries there).

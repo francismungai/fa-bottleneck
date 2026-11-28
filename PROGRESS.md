@@ -24,7 +24,7 @@ Last updated: 2026-11-27 17:35 local (WSL), see `git log`
 | CLI: plan, check, calibrate, run, status, package, restore, collect, merge, colab | done |
 | Test 14 `fab colab start --dry-run` | passing |
 | `aggregate.py` (T1-T11, S1-S3), `plots.py` (F1-F11), `dossier.py` | done; verified on a 286-run smoke study and tests/test_pipeline.py |
-| Colab and Kaggle runner notebooks | done (Kaggle untested: fallback route) |
+| Colab and Kaggle runner notebooks | done; Colab notebook simplified 2026-11-28 (one-click link, T4 by default, copies zips to the shared folder). Kaggle untested: fallback route |
 | WORKER_GUIDE.md (with WSL/tmux section, Drive-link placeholder), README.md | done; Drive link still a TODO for the lead |
 | 10 timed real runs on this machine | done: 50.5 s per run (CPU) |
 | Calibration value in configs/calibration.json | done: 0.11501606553792953, confirmed by the owner and recorded 2026-11-28 (three identical runs) |
