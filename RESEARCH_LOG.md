@@ -257,4 +257,22 @@ is 2.14.1+cu130, not the pinned 2.15.0; this did not matter. Runtime stopped aft
 In the same session the first `colab exec` (the setup step) hung for 25 minutes on the laptop while the runtime
 reported IDLE and had not received the code; rerun by hand, the same step took 19 s. `fab colab` at v1.0 gives
 its `colab exec` calls no local time limit, so such a hang would stall `fab colab start` (and, in the polling
-loop, could leave a finished runtime allocated). Fix proposed to the owner; not changed at v1.0.
+loop, could leave a finished runtime allocated). Fixed in v1.0.1 (below).
+
+### 2026-11-28 BUG fix: time limits and safe retries in `fab colab` (release v1.0.1)
+Fixes the client hang above. Every Colab CLI command now has a local time limit (a `colab exec` gets its remote
+timeout plus 180 s). Steps that are safe to repeat are retried: setup (it re-clones from scratch), `fab check`,
+the Drive confirmation, polling, listing and downloading zips, packaging, `colab stop`. Two steps are never
+retried, because repeating them after a success that did not reach the laptop would do harm: `colab new` (a second
+runtime) and the background launch of `fab run` (the slot running twice). If `colab new` fails, the runtime is
+released; if the launch is not confirmed, start stops and tells the worker to check `fab colab status` before
+doing anything else. If start fails after allocation (Drive, setup or check), it releases the runtime instead of
+leaving it to use compute units. `fab colab pull` always releases its runtime and downloads to a `.part` file
+renamed on completion. Covered by tests/test_colab_hang.py (fake `colab` executable). Only src/fab/colab.py
+changed; training, metrics and analysis are identical to v1.0.
+
+### 2026-11-28 DEVIATION: the release tag is v1.0.1, not v1.0
+SPEC section 15 names the Phase 0 tag v1.0. v1.0 was tagged and pushed, then the `fab colab` fix above was needed
+before any study run existed, so the owner approved tagging v1.0.1 and `assignments/RELEASE` now names it. v1.0
+is left in place on GitHub (deleting a pushed tag was not requested) but is superseded: workers check out v1.0.1,
+and `fab collect` accepts only the release in `assignments/RELEASE`, so a run made at v1.0 would be rejected.

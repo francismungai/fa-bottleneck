@@ -40,7 +40,7 @@ results zip first (section 3) and tell its previous operator to stop.
 # one-time setup
 git clone https://github.com/francismungai/fa-bottleneck.git
 cd fa-bottleneck
-git checkout v1.0                      # the tag in assignments/RELEASE
+git checkout v1.0.1                    # the tag in assignments/RELEASE (not v1.0)
 pip install -e .
 
 # before your first run: tests, a 2-epoch smoke run and the calibration check (about 5-10 min)
@@ -129,7 +129,7 @@ local `submit/`.
 
 | Problem | What to do |
 |---|---|
-| `Refusing to start: HEAD is not at release tag` | `git checkout v1.0` (or the tag in assignments/RELEASE); undo local edits with `git status` / `git restore .` |
+| `Refusing to start: HEAD is not at release tag` | `git checkout v1.0.1` (the tag in assignments/RELEASE); undo local edits with `git status` / `git restore .` |
 | `fab check` calibration FAIL (difference above 1%) | Stop. Send the lead the CHECK entry from your log (`<run folder>/<slot>/LOG.md`) |
 | `fab check` tests FAILED | Stop and send the lead the output |
 | Session ended mid-run | Start the same command again; finished runs are skipped |

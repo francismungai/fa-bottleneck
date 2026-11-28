@@ -28,6 +28,13 @@ REMOTE_BUNDLE = "/content/fa-bottleneck.bundle"
 REMOTE_RUNS = str(paths.COLAB_DRIVE_ROOT)
 REMOTE_PID = "/content/fab_run.pid"
 POLL_SECONDS = 600
+# The Colab CLI client can hang without reaching the runtime (RESEARCH_LOG 2026-11-28 FAILURE), so every
+# command gets a local time limit (seconds) and only steps that are safe to repeat are retried.
+LOCAL_TIMEOUT = {"new": 900, "upload": 1800, "download": 1800, "stop": 300, "sessions": 120, "usage": 120,
+                 "status": 120, "version": 60}
+DEFAULT_LOCAL_TIMEOUT = 600
+EXEC_SLACK = 180          # local limit for `colab exec` = its remote --timeout + this
+EXEC_UNLIMITED = 2400     # local limit for `colab exec` with no remote timeout
 STATE_FILE = paths.REPO_ROOT / ".fab_colab_session.json"
 
 
@@ -49,6 +56,8 @@ class Colab:
     def __call__(self, *args: str, stdin: str | None = None, check: bool = True, timeout: float | None = None,
                  label: str = "", retries: int = 0) -> subprocess.CompletedProcess:
         cmd = [self.exe, *args]
+        if timeout is None:
+            timeout = LOCAL_TIMEOUT.get(args[0] if args else "", DEFAULT_LOCAL_TIMEOUT)
         shown = " ".join(shlex.quote(c) for c in cmd)
         if stdin is not None:
             shown += f"   <<< python: {label or 'remote code'}"
@@ -67,7 +76,8 @@ class Colab:
                 so = exc.stdout or ""
                 if isinstance(so, bytes):
                     so = so.decode(errors="replace")
-                r = subprocess.CompletedProcess(cmd, 124, stdout=so, stderr=f"timed out after {timeout} s")
+                r = subprocess.CompletedProcess(cmd, 124, stdout=so,
+                                                stderr=f"no answer from the Colab CLI after {timeout:.0f} s")
             if r.returncode == 0 or attempt >= retries:
                 break
             attempt += 1
@@ -85,21 +95,27 @@ class Colab:
         self.commands.append(" ".join(shlex.quote(c) for c in cmd))
         if self.dry_run:
             self.say(f"$ {self.commands[-1]}   (interactive: approve Drive access in the browser)")
-            self.exec_py(session, _ensure_mount_code(), "confirm Drive is mounted", timeout_s=120)
+            self.exec_py(session, _ensure_mount_code(), "confirm Drive is mounted", timeout_s=120, retries=2)
             return
         self.say("\nGoogle Drive needs your approval for this runtime. If a link appears below, open it in your\n"
                  "browser (copy it if it does not open by itself), approve access, then come back and press Enter.\n")
         subprocess.run(cmd)  # its exit code is 0 even when the mount fails, so check the mount itself
-        r = self.exec_py(session, _ensure_mount_code(), "confirm Drive is mounted", timeout_s=120)
+        r = self.exec_py(session, _ensure_mount_code(), "confirm Drive is mounted", timeout_s=120, check=False,
+                         retries=2)
         if "DRIVE_OK True" not in (r.stdout or ""):
             raise SystemExit(f"Google Drive is not mounted on runtime {session!r} (was access approved?). "
-                             f"Stop it with `colab stop -s {session}` and start again.")
+                             "Start again and approve the link.")
 
-    def exec_py(self, session: str, code: str, label: str, timeout_s: float = 0, check=True, retries=0, env=None):
+    def exec_py(self, session: str, code: str, label: str, timeout_s: float = 0, check=True, retries=0, env=None,
+                local_timeout: float | None = None):
+        """Run Python on the runtime. `timeout_s` is the runtime's limit (0 = none); the local limit
+        defaults to that plus EXEC_SLACK, or EXEC_UNLIMITED when there is no remote limit."""
         args = ["exec", "-s", session, "--timeout", str(timeout_s)]
         for k, v in (env or {}).items():
             args += ["--env", f"{k}={v}"]
-        return self(*args, stdin=code, label=label, check=check, retries=retries)
+        if local_timeout is None:
+            local_timeout = timeout_s + EXEC_SLACK if timeout_s else EXEC_UNLIMITED
+        return self(*args, stdin=code, label=label, check=check, retries=retries, timeout=local_timeout)
 
 
 # ---------------------------------------------------------------- remote code snippets
@@ -275,27 +291,54 @@ def start(workers: list[str], parallel: int, hours: float, gpu: str, keep: bool,
     if session_exists(colab, SESSION) and not dry_run:
         raise SystemExit(f"a Colab runtime named {SESSION!r} already exists; a slot must never run twice. "
                          "Use `fab colab status` or `fab colab stop`.")
-    colab("new", "-s", SESSION, "--gpu", gpu)
-    # 3. Drive
-    colab.mount_drive(SESSION)
-    # 4. code at the release tag, check, then launch in the background
-    bundle = _bundle(ref, dry_run, say)
-    colab("upload", "-s", SESSION, str(bundle), REMOTE_BUNDLE)
-    colab.exec_py(SESSION, _py(REMOTE_SETUP, REPO=REMOTE_REPO, BUNDLE=REMOTE_BUNDLE, REF=ref, OPERATOR=operator),
-                  "clone the release, pip install -e .", timeout_s=0)
+    _new_runtime(colab, SESSION, ["--gpu", gpu], dry_run, say)
     extra = ["--allow-dev"] if release.startswith("dev-") else []
-    if not skip_check:
-        colab.exec_py(SESSION, _py(REMOTE_CHECK, REPO=REMOTE_REPO, RUNS=REMOTE_RUNS, CLI=cli, WORKER=worker_arg,
-                                   EXTRA=extra), "fab check", timeout_s=0)
+    try:
+        # 3. Drive
+        colab.mount_drive(SESSION)
+        # 4. code at the release tag, check, then launch in the background
+        bundle = _bundle(ref, dry_run, say)
+        colab("upload", "-s", SESSION, str(bundle), REMOTE_BUNDLE, retries=2)
+        # setup and check are safe to repeat (setup re-clones from scratch), so a hung client is retried
+        colab.exec_py(SESSION, _py(REMOTE_SETUP, REPO=REMOTE_REPO, BUNDLE=REMOTE_BUNDLE, REF=ref, OPERATOR=operator),
+                      "clone the release, pip install -e .", timeout_s=900, retries=2)
+        if not skip_check:
+            colab.exec_py(SESSION, _py(REMOTE_CHECK, REPO=REMOTE_REPO, RUNS=REMOTE_RUNS, CLI=cli, WORKER=worker_arg,
+                                       EXTRA=extra), "fab check", timeout_s=1800, retries=1)
+    except (SystemExit, Exception, KeyboardInterrupt):
+        say("start did not complete; releasing the runtime so it stops using compute units")
+        _release(colab, SESSION, dry_run, say)
+        raise
     log = f"{REMOTE_RUNS}/colab_{envmod.utc_stamp()}.log"
     args = ["--worker", worker_arg, "--parallel", str(parallel), "--hours", str(hours)] + extra
-    colab.exec_py(SESSION, _py(REMOTE_LAUNCH, REPO=REMOTE_REPO, RUNS=REMOTE_RUNS, CLI=cli, LOG=log, PID=REMOTE_PID,
-                               ARGS=args), "launch fab run in the background", timeout_s=120)
-    if not dry_run:
+    if not dry_run:  # saved first, so `fab colab status` and `watch` work even if the launch is not confirmed
         _save_state({"session": SESSION, "workers": workers, "worker_arg": worker_arg, "log": log, "gpu": gpu,
                      "started": envmod.utc_now(), "parallel": parallel, "hours": hours, "keep": keep})
+    launch(colab, _py(REMOTE_LAUNCH, REPO=REMOTE_REPO, RUNS=REMOTE_RUNS, CLI=cli, LOG=log, PID=REMOTE_PID,
+                      ARGS=args), dry_run)
     # 5. poll
     watch(colab, worker_arg, workers, log, keep, poll_seconds=poll_seconds, dry_run=dry_run, say=say)
+
+
+def _new_runtime(colab: Colab, session: str, extra: list[str], dry_run: bool, say) -> None:
+    """Allocate a runtime. Not retried (a retry could allocate a second one); if the CLI fails or does not
+    answer, a runtime may exist anyway, so it is released before stopping."""
+    r = colab("new", "-s", session, *extra, check=False)
+    if not dry_run and r.returncode != 0:
+        say(f"`colab new` failed or did not answer: {(r.stderr or r.stdout).strip()[-300:]}")
+        _release(colab, session, dry_run, say)
+        raise SystemExit("could not allocate a Colab runtime; try again later")
+
+
+def launch(colab: Colab, code: str, dry_run: bool = False) -> None:
+    """Start `fab run` in the background on the runtime. Never retried: a retry after a launch that did
+    happen would run the slot twice."""
+    r = colab.exec_py(SESSION, code, "launch fab run in the background", timeout_s=120, check=False)
+    if not dry_run and "LAUNCHED" not in (r.stdout or ""):
+        raise SystemExit(
+            "could not confirm that `fab run` started on the runtime (the Colab CLI did not answer).\n"
+            "Do not start again yet. Run `python -m fab colab status`: if it shows the run alive, reattach with\n"
+            "`python -m fab colab watch`; if not, run `python -m fab colab stop` and then start again.")
 
 
 def watch(colab: Colab, worker_arg: str, workers: list[str], log: str, keep: bool, poll_seconds: int = POLL_SECONDS,
@@ -309,7 +352,7 @@ def watch(colab: Colab, worker_arg: str, workers: list[str], log: str, keep: boo
         f"(reattach: python -m fab colab watch)")
     try:
         while True:
-            r = colab.exec_py(SESSION, poll, "poll", timeout_s=300, check=False, retries=10)
+            r = colab.exec_py(SESSION, poll, "poll", timeout_s=300, check=False, retries=5)
             out = (r.stdout or "") + (r.stderr or "")
             say(f"--- {envmod.utc_now()}\n{out.strip()}")
             if "RUN_ALIVE False" in out:
@@ -326,14 +369,23 @@ def watch(colab: Colab, worker_arg: str, workers: list[str], log: str, keep: boo
 def _finish(colab: Colab, workers, keep, dry_run, say):
     # fab run packages at its end; package again so the newest log is included
     colab.exec_py(SESSION, _py(REMOTE_PACKAGE, REPO=REMOTE_REPO, RUNS=REMOTE_RUNS, WORKERS=workers),
-                  "fab package", timeout_s=0, check=False)
+                  "fab package", timeout_s=1200, check=False, retries=1)
     if keep:
         say("--keep given: the runtime is left running; release it with `python -m fab colab stop`")
         return
-    colab("stop", "-s", SESSION, check=False)
+    _release(colab, SESSION, dry_run, say)
     if not dry_run:
         STATE_FILE.unlink(missing_ok=True)
-    say("runtime released. Next: python -m fab colab pull")
+    say("Next: python -m fab colab pull")
+
+
+def _release(colab: Colab, session: str, dry_run: bool, say) -> None:
+    r = colab("stop", "-s", session, check=False, retries=2)
+    if dry_run or r.returncode == 0:
+        say(f"runtime {session!r} released")
+    else:
+        say(f"WARNING: could not confirm that runtime {session!r} was released, and it may still be using compute "
+            f"units. Run `colab sessions`, and `colab stop -s {session}` if it is listed.")
 
 
 def status(say=print) -> None:
@@ -347,7 +399,7 @@ def status(say=print) -> None:
     if st:
         r = colab.exec_py(SESSION, _py(REMOTE_POLL, PID=REMOTE_PID, LOG=st["log"], REPO=REMOTE_REPO,
                                        RUNS=REMOTE_RUNS, WORKER=st["worker_arg"]), "status", timeout_s=300,
-                          check=False)
+                          check=False, retries=1)
         say((r.stdout or "").strip())
 
 
@@ -365,26 +417,33 @@ def pull(workers: list[str], dry_run: bool = False, say=print) -> list[Path]:
     created = False
     if dry_run or not session_exists(colab, SESSION):
         use = PULL_SESSION
-        colab("new", "-s", use)
-        colab.mount_drive(use)
+        _new_runtime(colab, use, [], dry_run, say)
         created = True
-    r = colab.exec_py(use, _py(REMOTE_LIST_ZIPS, RUNS=REMOTE_RUNS, WORKERS=workers), "list newest zips", timeout_s=300)
     got = []
-    m = re.search(r"ZIPS_JSON (.*)", r.stdout or "")
-    listing = json.loads(m.group(1)) if m else ({w: [f"{REMOTE_RUNS}/{w}/submit/<newest>.zip"] for w in workers}
-                                                if dry_run else {})
-    for w, files in listing.items():
-        dest = paths.SUBMISSIONS_DIR / w
-        if not dry_run:
-            dest.mkdir(parents=True, exist_ok=True)
-        for f in files:
-            local = dest / Path(f).name
-            if local.exists():
-                continue
-            colab("download", "-s", use, f, str(local))
-            got.append(local)
-    if created:
-        colab("stop", "-s", use, check=False)
+    try:
+        if created:
+            colab.mount_drive(use)
+        r = colab.exec_py(use, _py(REMOTE_LIST_ZIPS, RUNS=REMOTE_RUNS, WORKERS=workers), "list newest zips",
+                          timeout_s=300, retries=2)
+        m = re.search(r"ZIPS_JSON (.*)", r.stdout or "")
+        listing = json.loads(m.group(1)) if m else ({w: [f"{REMOTE_RUNS}/{w}/submit/<newest>.zip"] for w in workers}
+                                                    if dry_run else {})
+        for w, files in listing.items():
+            dest = paths.SUBMISSIONS_DIR / w
+            if not dry_run:
+                dest.mkdir(parents=True, exist_ok=True)
+            for f in files:
+                local = dest / Path(f).name
+                if local.exists():
+                    continue
+                part = local.with_name(local.name + ".part")  # renamed only when complete, so a cut-off
+                colab("download", "-s", use, f, str(part), retries=2)  # download is fetched again next time
+                if not dry_run:
+                    os.replace(part, local)
+                got.append(local)
+    finally:
+        if created:
+            _release(colab, use, dry_run, say)
     say(f"downloaded {len(got)} zip(s) into submissions/. Next (lead): python -m fab collect submissions/")
     return got
 
@@ -394,12 +453,11 @@ def stop(dry_run: bool = False, say=print) -> None:
     st = _load_state()
     workers = st.get("workers", ["w1", "w2", "w3"])
     colab.exec_py(SESSION, _py(REMOTE_STOP_RUN, PID=REMOTE_PID), "stop the background fab run", timeout_s=120,
-                  check=False)
+                  check=False, retries=1)
     if not dry_run:
         time.sleep(20)
     colab.exec_py(SESSION, _py(REMOTE_PACKAGE, REPO=REMOTE_REPO, RUNS=REMOTE_RUNS, WORKERS=workers), "fab package",
-                  timeout_s=0, check=False)
-    colab("stop", "-s", SESSION, check=False)
+                  timeout_s=1200, check=False, retries=1)
+    _release(colab, SESSION, dry_run, say)
     if not dry_run:
         STATE_FILE.unlink(missing_ok=True)
-    say("runtime released")
