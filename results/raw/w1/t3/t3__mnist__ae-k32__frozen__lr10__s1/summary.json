@@ -1,0 +1,27 @@
+{
+  "run_id": "t3__mnist__ae-k32__frozen__lr10__s1",
+  "status": "ok",
+  "kind": "autoencoder",
+  "selection_metric": "val_loss",
+  "epochs_completed": 30,
+  "steps": 11730,
+  "best_epoch": 30,
+  "best": {
+    "val_loss": 0.36203984916210175,
+    "val_acc": null,
+    "test_loss": 0.35448548197746277,
+    "test_acc": null
+  },
+  "final": {
+    "val_loss": 0.36203984916210175,
+    "val_acc": null,
+    "test_loss": 0.35448548197746277,
+    "test_acc": null
+  },
+  "train_seconds": 16.170575521000046,
+  "end_of_training_seconds": 0.028730098000096405,
+  "total_seconds": 16.199340038999935,
+  "device": "Tesla T4",
+  "error": null,
+  "end_time": "2026-11-29T12:17:32Z"
+}

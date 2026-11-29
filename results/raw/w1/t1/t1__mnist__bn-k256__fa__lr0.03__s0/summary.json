@@ -18,10 +18,10 @@
     "test_loss": 0.13601477816700935,
     "test_acc": 0.9714
   },
-  "train_seconds": 39.11048779900011,
-  "end_of_training_seconds": 6.465083824999965,
-  "total_seconds": 45.57561112600001,
+  "train_seconds": 40.10263606400008,
+  "end_of_training_seconds": 5.83654644000012,
+  "total_seconds": 45.939227773000084,
   "device": "Tesla T4",
   "error": null,
-  "end_time": "2026-11-28T20:49:39Z"
+  "end_time": "2026-11-29T12:14:04Z"
 }

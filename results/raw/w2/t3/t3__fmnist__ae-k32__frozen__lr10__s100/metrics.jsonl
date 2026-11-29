@@ -1,0 +1,33 @@
+{"type": "epoch", "epoch": 1, "step": 391, "train_loss": 0.2753382980289971, "val_loss": 0.2595094293355942, "val_acc": null, "test_loss": 0.25901053845882416, "test_acc": null, "seconds": 0.6167262310000297}
+{"type": "epoch", "epoch": 2, "step": 782, "train_loss": 0.25630580167026473, "val_loss": 0.25585758686065674, "val_acc": null, "test_loss": 0.2555308938026428, "test_acc": null, "seconds": 0.6910766880000665}
+{"type": "epoch", "epoch": 3, "step": 1173, "train_loss": 0.2522152509454571, "val_loss": 0.2512226104736328, "val_acc": null, "test_loss": 0.25096580386161804, "test_acc": null, "seconds": 0.6458944439998504}
+{"type": "epoch", "epoch": 4, "step": 1564, "train_loss": 0.24875257905486906, "val_loss": 0.24775483459234238, "val_acc": null, "test_loss": 0.24730104953050613, "test_acc": null, "seconds": 0.4497763429999395}
+{"type": "epoch", "epoch": 5, "step": 1955, "train_loss": 0.2457703015078669, "val_loss": 0.24485692381858826, "val_acc": null, "test_loss": 0.24425877630710602, "test_acc": null, "seconds": 0.4485274900000604}
+{"type": "epoch", "epoch": 6, "step": 2346, "train_loss": 0.24306591655439733, "val_loss": 0.24258407950401306, "val_acc": null, "test_loss": 0.2421565055847168, "test_acc": null, "seconds": 0.47180971800003135}
+{"type": "epoch", "epoch": 7, "step": 2737, "train_loss": 0.24066089657718873, "val_loss": 0.23984447866678238, "val_acc": null, "test_loss": 0.23954753577709198, "test_acc": null, "seconds": 0.4412445589998697}
+{"type": "epoch", "epoch": 8, "step": 3128, "train_loss": 0.23839475648939762, "val_loss": 0.23800697177648544, "val_acc": null, "test_loss": 0.23786021023988724, "test_acc": null, "seconds": 0.46167275600009816}
+{"type": "epoch", "epoch": 9, "step": 3519, "train_loss": 0.23662640733639603, "val_loss": 0.23673226684331894, "val_acc": null, "test_loss": 0.2366405725479126, "test_acc": null, "seconds": 0.4308555160000651}
+{"type": "epoch", "epoch": 10, "step": 3910, "train_loss": 0.2350080014418458, "val_loss": 0.23471340537071228, "val_acc": null, "test_loss": 0.23448797315359116, "test_acc": null, "seconds": 0.450625768000009}
+{"type": "epoch", "epoch": 11, "step": 4301, "train_loss": 0.23327461513869294, "val_loss": 0.23347875475883484, "val_acc": null, "test_loss": 0.2334434688091278, "test_acc": null, "seconds": 0.4466474630000903}
+{"type": "epoch", "epoch": 12, "step": 4692, "train_loss": 0.23204574796854688, "val_loss": 0.23248234391212463, "val_acc": null, "test_loss": 0.23224765807390213, "test_acc": null, "seconds": 0.4744885590000649}
+{"type": "epoch", "epoch": 13, "step": 5083, "train_loss": 0.23055763824668993, "val_loss": 0.23024853318929672, "val_acc": null, "test_loss": 0.2300272285938263, "test_acc": null, "seconds": 0.4504870349999237}
+{"type": "epoch", "epoch": 14, "step": 5474, "train_loss": 0.22934884294067198, "val_loss": 0.22947927564382553, "val_acc": null, "test_loss": 0.2295118272304535, "test_acc": null, "seconds": 0.46417204099998344}
+{"type": "epoch", "epoch": 15, "step": 5865, "train_loss": 0.22820793145605364, "val_loss": 0.22827036678791046, "val_acc": null, "test_loss": 0.2282642275094986, "test_acc": null, "seconds": 0.46516415099995356}
+{"type": "epoch", "epoch": 16, "step": 6256, "train_loss": 0.2272431640445119, "val_loss": 0.2277340665459633, "val_acc": null, "test_loss": 0.22767839580774307, "test_acc": null, "seconds": 0.468062879999934}
+{"type": "epoch", "epoch": 17, "step": 6647, "train_loss": 0.22618791319982476, "val_loss": 0.2261303886771202, "val_acc": null, "test_loss": 0.22629328072071075, "test_acc": null, "seconds": 0.45647034900002836}
+{"type": "epoch", "epoch": 18, "step": 7038, "train_loss": 0.22533385695703803, "val_loss": 0.22598860412836075, "val_acc": null, "test_loss": 0.22572891414165497, "test_acc": null, "seconds": 0.4466880470001797}
+{"type": "epoch", "epoch": 19, "step": 7429, "train_loss": 0.22443247889466297, "val_loss": 0.22497815638780594, "val_acc": null, "test_loss": 0.22499146312475204, "test_acc": null, "seconds": 0.47999996699991243}
+{"type": "epoch", "epoch": 20, "step": 7820, "train_loss": 0.2235518640188305, "val_loss": 0.22362016141414642, "val_acc": null, "test_loss": 0.22363130003213882, "test_acc": null, "seconds": 0.45198191499980567}
+{"type": "epoch", "epoch": 21, "step": 8211, "train_loss": 0.22293812566248658, "val_loss": 0.22325851768255234, "val_acc": null, "test_loss": 0.2235933542251587, "test_acc": null, "seconds": 0.5115664139998444}
+{"type": "epoch", "epoch": 22, "step": 8602, "train_loss": 0.22213672414002822, "val_loss": 0.22261010110378265, "val_acc": null, "test_loss": 0.22272053360939026, "test_acc": null, "seconds": 0.46502025399991}
+{"type": "epoch", "epoch": 23, "step": 8993, "train_loss": 0.2215419442909758, "val_loss": 0.22200565785169601, "val_acc": null, "test_loss": 0.22227738797664642, "test_acc": null, "seconds": 0.45999064700004055}
+{"type": "epoch", "epoch": 24, "step": 9384, "train_loss": 0.22085859479806613, "val_loss": 0.2209935039281845, "val_acc": null, "test_loss": 0.2212560772895813, "test_acc": null, "seconds": 0.47119439599987345}
+{"type": "epoch", "epoch": 25, "step": 9775, "train_loss": 0.22029754831967757, "val_loss": 0.22124002873897552, "val_acc": null, "test_loss": 0.22137025743722916, "test_acc": null, "seconds": 0.6476812680000421}
+{"type": "epoch", "epoch": 26, "step": 10166, "train_loss": 0.2196993825533201, "val_loss": 0.22014908492565155, "val_acc": null, "test_loss": 0.2203284576535225, "test_acc": null, "seconds": 0.6097495669998807}
+{"type": "epoch", "epoch": 27, "step": 10557, "train_loss": 0.21922197869366697, "val_loss": 0.21982457488775253, "val_acc": null, "test_loss": 0.2200208380818367, "test_acc": null, "seconds": 0.704934663000131}
+{"type": "epoch", "epoch": 28, "step": 10948, "train_loss": 0.21871696786045114, "val_loss": 0.21980763226747513, "val_acc": null, "test_loss": 0.22007788717746735, "test_acc": null, "seconds": 0.6758452400001715}
+{"type": "epoch", "epoch": 29, "step": 11339, "train_loss": 0.2182367098377184, "val_loss": 0.21906209737062454, "val_acc": null, "test_loss": 0.21921062469482422, "test_acc": null, "seconds": 0.6527095179999378}
+{"type": "epoch", "epoch": 30, "step": 11730, "train_loss": 0.2177707289948183, "val_loss": 0.21918495744466782, "val_acc": null, "test_loss": 0.21943452954292297, "test_acc": null, "seconds": 0.7049676019998969}
+{"type": "final", "layer": 1, "readout_acc": null, "participation_ratio": 9.432850710054039}
+{"type": "final", "layer": 2, "readout_acc": null, "participation_ratio": 7.485967348328628}
+{"type": "final", "layer": 3, "readout_acc": null, "participation_ratio": 6.937525097703317}
