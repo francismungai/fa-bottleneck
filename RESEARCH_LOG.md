@@ -404,3 +404,17 @@ Precisely (T7, S4): FA is better at every width except MNIST k = 2 (0.6602 vs 0.
 The v1.1 DEVIATION entry describes ablation 4b DFA k = 4 as "48 +/- 14 % with four diverged pilots". That is
 wrong: the five diverged pilots (T9) are BP at 0.3 and DFA at 0.03, 0.1 and 0.3 for BN-256-ReLU, and DFA at
 0.01 for BN-32-ReLU. All pilots of DFA BN-4-ReLU finished normally; that configuration is poor at every rate.
+
+### 2026-11-29 OBSERVATION: v1.2 results (ablation 4a with 8 seeds) and H5
+`fab colab start` at v1.2, one T4, 2026-11-29 about 14:02-15:36 UTC (runs 0.39 h, the rest packaging on
+Drive): 60 runs, all ok. The w3 checkpoint zips again failed to download and stay on Drive. `fab collect`
+re-added the 36 superseded v1.0.2 runs from the older zips and archived them again; inventory complete at
+1,876 runs. Only T8 (4a rows), T10, T11 (H5) and F10 changed. With 8 seeds the 4a gaps are flat: FA 1.07,
+1.16, 1.11, 1.11 and DFA 0.79, 0.84, 0.72, 0.75 points at m = 256, 64, 16, 4 (T8). H5 (gap at m = 4 minus at
+m = 256): FA +0.04 (-0.15 to 0.22), DFA -0.03 (-0.23 to 0.17), still **inconclusive**, both means closer to
+zero than with 3 seeds (+0.16, +0.13). The intervals rule out an increase above about 0.2 points, against
+1.67 (FA) and 5.00 (DFA) at a physical k = 4 (T1): under these conditions the mask has no measurable effect.
+
+### 2026-11-29 SESSION
+v1.2 run, collected and merged; H5 inconclusive with 8 seeds (no mask effect). Phase 3 prose finished (summary,
+verdicts, F10 reading, H5 updates); dossier has no placeholders. Not pushed.

@@ -6,7 +6,8 @@ they could change a conclusion.
   was inconclusive. Both were applied by fixed rules to every affected configuration and are logged as
   deviations, and the first changed no Tier 1-2 number or verdict. But the decision to collect more data for
   H5 was taken after seeing its interval, which makes its final verdict weaker evidence than H1-H4, whose
-  rules and data were fixed in advance.
+  rules and data were fixed in advance. The extra seeds left H5 inconclusive and moved both means toward zero
+  (section 8 gives the three-seed values), so they did not favour the hypothesis.
 - **Fixed 30-epoch budget.** At k = 2-4 the FA and DFA validation curves are still rising at epoch 30 on MNIST
   (F11), so the largest gaps may partly reflect slower learning rather than a lower ceiling. For Frozen
   autoencoders, SGD does not converge in 30 epochs even at rate 30; their SGD-trained baseline is 10-20 % above

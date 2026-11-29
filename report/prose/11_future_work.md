@@ -8,7 +8,8 @@
   reinitialising or freezing single feedback matrices, could separate the explanations offered there.
 - **Longer training at k = 2-4.** Validation accuracy is still rising at epoch 30 (F11). Training to
   convergence would show whether the gaps are a lower ceiling or slower learning.
-- **H5 with more mask sizes and widths.** The mask ablation was run only at BN-256 with m = 256, 64, 16, 4.
+- **H5 with more mask sizes and widths.** The mask ablation was run only at BN-256 with m = 256, 64, 16, 4,
+  where it found no effect (T8, T11).
   Running it at the widths where the physical gap opens (k = 8, 4, 2) would compare the two causes directly
   where the effect is large.
 - **Activation and optimizer.** ReLU made both rules worse and broke DFA at k = 4; Adam narrowed FA's gap at

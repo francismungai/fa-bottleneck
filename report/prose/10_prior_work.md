@@ -10,8 +10,9 @@
 - **Launay et al. (2019), a DFA "bottleneck effect" from limiting trainable units below about 100 of 800.**
   Partly agrees. With physically narrow layers, DFA's accuracy and early-layer alignment fall sharply at
   k <= 4-8 (T1, T3). But in our repeat of their manipulation (4a: BN-256 with m of 256 units trainable),
-  removing trainable units changed the gap to BP much less than removing the units themselves (T8, F10, H5;
-  see section 6 for the verdict with eight seeds). Under our conditions (MNIST, tanh, 256-unit layers), lack of
+  removing trainable units did not measurably change the gap to BP (m = 4 against m = 256: FA +0.04 points,
+  interval -0.15 to 0.22; DFA -0.03, -0.23 to 0.17; eight seeds, H5 inconclusive), while removing the units
+  themselves raised it to 1.67 (FA) and 5.00 (DFA) points at k = 4 (T8, T11, T1, F10). Under our conditions (MNIST, tanh, 256-unit layers), lack of
   information flow, not lack of trainable weights, appears to be the main cause. Their CIFAR-10 setting is
   harder, which may explain a stronger mask effect there; this was not tested.
 - **Hao et al. (2026), FA's deep-layer alignment collapses with depth; DFA's deep-block alignment is near zero;
