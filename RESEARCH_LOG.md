@@ -353,3 +353,35 @@ mix in a table (`archive_superseded`, pack.py). The training code (train, rules,
 sweep) is identical to v1.0.2, so v1.0.2 runs stay valid: `assignments/RERUN_v1.1.yaml` marks v1.0.2 as
 superseded-compatible (D-24) and redoes one run, `t1__mnist__bn-k256__fa__lr0.03__s0`, as a check that
 v1.1 reproduces it exactly. At most 30 x 3 pilots plus the reruns: about 100-190 runs.
+
+### 2026-11-29 OBSERVATION: v1.1 follow-up (wider learning-rate extension)
+`fab colab start --worker all --parallel 2 --hours 3 --gpu T4` at v1.1, 2026-11-29 12:13-12:50 UTC on the
+runs (packaging on Drive then took until 13:24): 79 runs, all ok. 30 configurations got more pilots; 12 changed
+their chosen rate and their main runs were rerun (36 runs), and `fab collect` moved the 36 old main runs to
+`results/archive/superseded-lr/`. The other 18 kept their rate after the extra pilot, so their main runs stand.
+- **Tiers 1 and 2 are unchanged**: all seven edge configurations there (MNIST DFA k = 2, 8, 64, FA k = 4,
+  Fashion-MNIST FA k = 2, Frozen BN-32 and D-12) kept their rate. T1-T6, T11 (all verdicts), breakpoints and
+  alignment are identical to before.
+- **Tier 3**: 8 Frozen autoencoders moved to rate 10 or 30 and improved by 0.2-9 % (e.g. Fashion-MNIST k = 16
+  0.321 -> 0.293). Three FA/DFA cells moved from 0.03 to 0.01 with no change beyond the 4th decimal (the error
+  is flat between those rates).
+- **Tier 4**: ReLU DFA k = 4 moved to 3e-05: 52.97 +/- 12.01 % (was 48.36 +/- 14.40). Its pilots get worse at
+  every higher rate (63.8, 61.7, 53.8, 12.8, 10.6, 9.9 % from 3e-05 to 0.01): DFA with ReLU through a 4-unit
+  layer fails at every rate tried, which is a result, not a tuning problem. 4a, 4c and 4d are unchanged.
+- **Still at an edge after 3 extra steps (the limit)**: four Frozen autoencoders (rate 30, still improving) and
+  ReLU DFA k = 4 (above). See D-35 for the Frozen autoencoders.
+- **Reproducibility**: `t1__mnist__bn-k256__fa__lr0.03__s0`, rerun at v1.1 on a T4, matches its v1.0.2 run
+  exactly (all 178 records, best and final metrics; timings excluded).
+- The two w3 checkpoint zips failed to download again (`colab download` fails with no message, for w3 only);
+  both are on Drive. Not needed for any table.
+
+### 2026-11-29 DECISION D-35: least-squares optimum of the Frozen autoencoder as an extra reference
+A Frozen autoencoder trains only its output layer, a linear map from fixed features, so its best possible test
+error is a least-squares fit. Computed from the checkpoints and again from the seeds (the hidden layers are the
+seeded initial weights; both ways agree), it shows the SGD-trained Frozen baseline is 10-20 % above that
+optimum at k = 8-32 even at rate 30, and within 1-2 % at k = 2 and 256: with 30 epochs SGD cannot converge
+on those ill-conditioned features. T7 keeps the SPEC's SGD-trained Frozen baseline and adds
+`frozen_opt_test_mse` (supplementary table S4 `frozen_ae_optimum.csv`, computed by aggregate.py like the PCA
+baseline, D-18; dash-dot line in F8). Against this stricter reference, DFA autoencoders are worse than the
+best untrained-hidden-layer network at k = 4-32 (MNIST) and k = 8-64 (Fashion-MNIST); FA is better at every
+width except k <= 4, where they are about equal. No hypothesis uses Tier 3, so no verdict changes.
