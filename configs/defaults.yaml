@@ -3,6 +3,7 @@ epochs: 30
 batch_size: 128
 momentum: 0.9          # SGD with momentum 0.9, no Nesterov, no weight decay
 pilot_seed: 100        # learning-rate pilots; never enter results tables
+lr_extensions: 3       # edge extensions of the local grid; SPEC says 1 (DEVIATION 2026-11-29, v1.1)
 probe_steps: [0, 10, 30, 100, 300, 1000]   # plus the end of every epoch
 readout:               # M7 linear readout
   lr: 0.001

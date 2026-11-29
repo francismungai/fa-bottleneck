@@ -115,6 +115,42 @@ def restore(worker: str, zip_path: Path, root: Path | None = None, say=print) ->
 
 
 # ---------------------------------------------------------------- collect (lead only)
+def archive_superseded(raw: Path | None = None, archive: Path | None = None, registry=None,
+                       assignments=None, say=print) -> list[str]:
+    """Move main runs whose configuration's chosen learning rate has since changed out of
+    results/raw into results/archive/superseded-lr/ (beside raw; SPEC section 15: old runs are kept, never
+    mixed into the tables; DEVIATION 2026-11-29). Only final selections count: while a
+    configuration still waits for a pilot, its runs stay where they are."""
+    from .plan import ALL_WORKERS, Planner, Registry, load_assignments, parse_run_id
+
+    raw = Path(raw or paths.RAW_DIR)
+    archive = Path(archive or raw.parent / "archive" / "superseded-lr")
+    reg = registry or Registry.load()
+    asg = assignments or load_assignments(list(ALL_WORKERS))
+    plan = Planner(reg, asg, raw, release=envmod.release_tag()).plan()
+    chosen = {(s.tier, s.dataset, s.arch, s.method): s.chosen for s in plan.selections if s.chosen is not None}
+    pilot_seed = reg.defaults["pilot_seed"]
+    moved = []
+    for rd in sorted(raw.glob("w*/t*/*/DONE")):
+        rd = rd.parent
+        try:
+            p = parse_run_id(rd.name)
+        except ValueError:
+            continue
+        lr = chosen.get((p["tier"], p["dataset"], p["arch"], p["method"]))
+        if p["seed"] == pilot_seed or lr is None or p["lr"] == lr:
+            continue
+        dest = archive / rd.relative_to(raw)
+        if dest.exists():
+            shutil.rmtree(dest)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(rd), str(dest))
+        moved.append(rd.name)
+    if moved:
+        say(f"collect: {len(moved)} main run(s) at a superseded learning rate moved to {archive}")
+    return moved
+
+
 class CollectConflict(SystemExit):
     pass
 
@@ -220,6 +256,8 @@ def collect(sub_dir: Path, raw: Path | None = None, store: Path | None = None, l
         f"{len(stats['rejected'])} rejected; {len(stats['conflicts'])} conflicts")
     for r in stats["rejected"]:
         say(f"  REJECTED {r}")
+    moved = archive_superseded(raw, say=say)
+    stats["archived"] = len(moved)
     if stats["conflicts"]:
         for c in stats["conflicts"]:
             say(f"  CONFLICT {c}")

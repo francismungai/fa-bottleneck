@@ -71,13 +71,18 @@ def _fake_done(root, spec, val_acc, status="ok"):
     (rd / "DONE").touch()
 
 
-def test_planner_lr_selection_with_extension(tmp_path):
-    """Reference grid -> lr_ref; local grid; edge pick extends once; ties go to the lower lr."""
+def _ext_registry(lr_extensions):
     reg = Registry.load()
-    reg = Registry({"t1": {"families": [{"name": "bn", "datasets": ["mnist"], "archs": ["bn-k256", "bn-k8"],
-                                          "reference": "bn-k256", "methods": ["fa"],
-                                          "reference_grid": [0.3, 0.1, 0.03, 0.01, 0.003, 0.001],
-                                          "seeds": [0, 1, 2]}]}}, reg.defaults)
+    return Registry({"t1": {"families": [{"name": "bn", "datasets": ["mnist"], "archs": ["bn-k256", "bn-k8"],
+                                           "reference": "bn-k256", "methods": ["fa"],
+                                           "reference_grid": [0.3, 0.1, 0.03, 0.01, 0.003, 0.001],
+                                           "seeds": [0, 1, 2]}]}}, {**reg.defaults, "lr_extensions": lr_extensions})
+
+
+def test_planner_lr_selection_with_extension(tmp_path):
+    """SPEC rule (lr_extensions = 1): reference grid -> lr_ref; local grid; edge pick extends once;
+    ties go to the lower lr."""
+    reg = _ext_registry(1)
     P = Planner(reg, ASSIGN, tmp_path, release="test")
     p = P.plan()
     assert [r.phase for r in p.runs] == ["ref"] * 6
@@ -105,6 +110,65 @@ def test_planner_lr_selection_with_extension(tmp_path):
     assert {(r.phase, r.lr) for r in k8} == {("main", 0.003)}
     sel = [s for s in p.selections if s.arch == "bn-k8"][0]
     assert sel.extended and sel.chosen == 0.003
+
+
+def _reach_bn_k8_local(tmp_path, P, local_scores):
+    scores = {0.3: 0.5, 0.1: 0.9, 0.03: 0.95, 0.01: 0.94, 0.003: 0.9, 0.001: 0.8}
+    for r in P.plan().runs:
+        _fake_done(tmp_path, r, scores[r.lr])
+    for r in [r for r in P.plan().todo() if r.arch == "bn-k8"]:
+        _fake_done(tmp_path, r, local_scores[r.lr])
+
+
+def test_planner_keeps_extending_while_the_edge_is_best(tmp_path):
+    """v1.1 (DEVIATION 2026-11-29): with lr_extensions = 3 the edge step repeats while the newest rate
+    is the best, at most 3 times; it stops as soon as a rate inside the range wins."""
+    P = Planner(_ext_registry(3), ASSIGN, tmp_path, release="test")
+    _reach_bn_k8_local(tmp_path, P, {0.1: 0.5, 0.03: 0.6, 0.01: 0.7})
+    k8 = lambda: [r for r in P.plan().todo() if r.arch == "bn-k8"]
+    assert [(r.phase, r.lr) for r in k8()] == [("ext", 0.003)]
+    _fake_done(tmp_path, k8()[0], 0.8)                       # still the best -> one more step
+    assert [(r.phase, r.lr) for r in k8()] == [("ext", 0.001)]
+    _fake_done(tmp_path, k8()[0], 0.75)                      # worse -> 0.003 chosen, inside the range
+    assert {(r.phase, r.lr) for r in k8()} == {("main", 0.003)}
+    sel = [s for s in P.plan().selections if s.arch == "bn-k8"][0]
+    assert sel.chosen == 0.003 and len(sel.candidates) == 5
+
+
+def test_planner_extension_stops_at_the_limit(tmp_path):
+    P = Planner(_ext_registry(3), ASSIGN, tmp_path, release="test")
+    _reach_bn_k8_local(tmp_path, P, {0.1: 0.7, 0.03: 0.6, 0.01: 0.5})   # high edge
+    for lr, acc in [(0.3, 0.8), (1.0, 0.85), (3.0, 0.9)]:
+        ext = [r for r in P.plan().todo() if r.arch == "bn-k8"]
+        assert [(r.phase, r.lr) for r in ext] == [("ext", lr)]
+        _fake_done(tmp_path, ext[0], acc)
+    k8 = [r for r in P.plan().todo() if r.arch == "bn-k8"]
+    assert {(r.phase, r.lr) for r in k8} == {("main", 3.0)}  # limit reached: the last step is accepted
+
+
+def test_superseded_main_runs_are_archived_not_mixed(tmp_path):
+    from fab.pack import archive_superseded
+
+    raw = tmp_path / "raw"
+    reg1, reg3 = _ext_registry(1), _ext_registry(3)
+    P = Planner(reg1, ASSIGN, raw, release="test")
+    _reach_bn_k8_local(raw, P, {0.1: 0.5, 0.03: 0.6, 0.01: 0.7})
+    for r in [r for r in P.plan().todo() if r.arch == "bn-k8"]:
+        _fake_done(raw, r, 0.8)                                # ext 0.003 best
+    for r in P.plan().todo():
+        _fake_done(raw, r, 0.9)                                # main runs (k8 at 0.003, k256 at 0.03)
+    assert archive_superseded(raw, registry=reg1, assignments=ASSIGN, say=lambda m: None) == []
+    # the wider rule asks for 0.001; while it is pending nothing moves
+    assert archive_superseded(raw, registry=reg3, assignments=ASSIGN, say=lambda m: None) == []
+    P3 = Planner(reg3, ASSIGN, raw, release="test")
+    _fake_done(raw, [r for r in P3.plan().todo() if r.phase == "ext"][0], 0.85)   # 0.001 best, at the edge
+    assert archive_superseded(raw, registry=reg3, assignments=ASSIGN, say=lambda m: None) == []
+    P3 = Planner(reg3, ASSIGN, raw, release="test")
+    _fake_done(raw, [r for r in P3.plan().todo() if r.phase == "ext"][0], 0.82)   # 0.0003 worse: 0.001 chosen
+    moved = archive_superseded(raw, registry=reg3, assignments=ASSIGN, say=lambda m: None)
+    assert sorted(moved) == [f"t1__mnist__bn-k8__fa__lr0.003__s{s}" for s in range(3)]
+    assert (tmp_path / "archive" / "superseded-lr" / "w1" / "t1" / moved[0] / "DONE").exists()
+    assert {(r.phase, r.lr) for r in P3.plan().todo()} == {("main", 0.001)}
 
 
 def test_diverged_pilot_is_worst(tmp_path):

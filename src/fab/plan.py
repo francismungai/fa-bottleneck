@@ -4,7 +4,8 @@ Learning-rate selection (SPEC section 6, DECISION D-06):
   1. Reference grid at the family's reference architecture, seed 100 -> lr_ref.
   2. Local grid for every configuration: one step either side of lr_ref on the 1-3 ladder
      (..., 0.3, 0.1, 0.03, 0.01, ...). If the pick is at an edge, run one more step in that
-     direction and pick again among all four; this extension happens at most once.
+     direction and pick again. SPEC: at most once. From v1.1 (DEVIATION 2026-11-29) the step is
+     repeated while the newest rate is still the best, up to `lr_extensions` (configs/defaults.yaml).
   3. Main runs at the chosen rate.
 A configuration's main runs are only planned once its pilots have finished, so the plan is
 recomputed from the run folders whenever a run finishes.
@@ -275,6 +276,7 @@ class Planner:
             pending.append(Pending(worker, fam.tier, fam.name, dataset, arch, method, phase, count, prio))
 
         pilot_seed = self.registry.defaults["pilot_seed"]
+        max_ext = int(self.registry.defaults.get("lr_extensions", 1))
         for worker, blocks in self.assignments.items():
             for block_rank, block in enumerate(blocks):
                 tier, dataset = block["tier"], block["dataset"]
@@ -306,17 +308,27 @@ class Planner:
                                 continue
                             pick = min(local, key=lambda r: selection_key(r.summary, r.lr))
                             pj = lr_index(pick.lr)
-                            cands = local
+                            cands = list(local)
                             if pj in (i - 1, i + 1):
+                                # extend in the pick's direction while the newest step is the best
+                                # (SPEC: once; DEVIATION 2026-11-29: up to `lr_extensions` steps)
                                 sel.extended = True
-                                ext = add(worker, fam, block_rank, dataset, arch, method,
-                                          lr_from_index(pj + (pj - i)), pilot_seed, "ext")
-                                sel.candidates.append(ext.run_id)
-                                if ext.state != "done":
+                                step, edge, waiting = pj - i, pj, False
+                                for _ in range(max_ext):
+                                    ext = add(worker, fam, block_rank, dataset, arch, method,
+                                              lr_from_index(edge + step), pilot_seed, "ext")
+                                    sel.candidates.append(ext.run_id)
+                                    if ext.state != "done":
+                                        waiting = True
+                                        break
+                                    cands.append(ext)
+                                    pick = min(cands, key=lambda r: selection_key(r.summary, r.lr))
+                                    if lr_index(pick.lr) != edge + step:
+                                        break
+                                    edge += step
+                                if waiting:
                                     pend(worker, fam, block_rank, dataset, arch, method, "main", len(fam.seeds))
                                     continue
-                                cands = local + [ext]
-                                pick = min(cands, key=lambda r: selection_key(r.summary, r.lr))
                             sel.chosen = pick.lr
                             for s in fam.seeds:
                                 add(worker, fam, block_rank, dataset, arch, method, pick.lr, s, "main")
