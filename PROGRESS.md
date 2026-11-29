@@ -1,13 +1,13 @@
 # Progress
-Last updated: 2026-11-27 17:35 local (WSL), see `git log`
+Last updated: 2026-11-29 (WSL), see `git log`
 
 ## Phase status
 | Phase | Status | Notes |
 |---|---|---|
 | 0. Build | Done | Released as v1.0.2 on 2026-11-28 (v1.0 and v1.0.1 superseded before any runs); 62 tests pass; `fab check` passes on CPU and T4. Drive link still to add |
-| 1. Hand-off | Not started | |
-| 2. Runs | Running | Started 2026-11-28 about 20:45 UTC by the lead: `fab colab start --worker all --parallel 2 --hours 10 --gpu T4`, release v1.0.2; 1,738 runs planned at the first poll |
-| 3. Merge and analysis | Not started | |
+| 1. Hand-off | Not needed | The lead ran all three slots (SPEC section 12, "run the whole study yourself"); `fab check` passed for w1, w2 and w3 on the T4 (logs/w1-w3.md) |
+| 2. Runs | Done | 2026-11-28 20:40 to 2026-11-29 05:38 UTC, one Colab T4, `fab colab start --worker all --parallel 2 --hours 10`, release v1.0.2: 1,774 runs, 1,769 ok, 5 diverged, 0 failed, 0 missing, in 8.96 h |
+| 3. Merge and analysis | In progress | `fab collect` (5 zips, 1,774 runs, 0 rejected) and `fab merge` done 2026-11-29: inventory complete, T1-T11, F1-F11 and report/RESULTS_DOSSIER.md built. Dossier prose and the check against the tables remain |
 | 4. Paper | Not started | |
 
 ## Phase 0 checklist
@@ -35,11 +35,20 @@ Last updated: 2026-11-27 17:35 local (WSL), see `git log`
 ## Runs
 | Worker | Tier | Planned | Done | Diverged | Failed | Remaining |
 |---|---|---|---|---|---|---|
-| all | all | about 1,450 | 0 | 0 | 0 | all |
+| w1 | 1 (MNIST) | 285 | 285 | 0 | 0 | 0 |
+| w1 | 3 (MNIST) | 232 | 232 | 0 | 0 | 0 |
+| w2 | 1 (Fashion-MNIST) | 285 | 285 | 0 | 0 | 0 |
+| w2 | 3 (Fashion-MNIST) | 232 | 232 | 0 | 0 | 0 |
+| w3 | 2 | 362 | 362 | 0 | 0 | 0 |
+| w3 | 4 | 378 | 373 | 5 | 0 | 0 |
+| all | all | 1,774 | 1,769 | 5 | 0 | 0 |
+
+Counts include learning-rate pilots. The 5 diverged runs are all learning-rate pilots (seed 100) in the ReLU ablation 4b (four DFA, one BP);
+pilots that diverge are expected, and none is a main-seed run. They are excluded from means and counted (T9, T10). Source: results/tables/run_inventory.csv.
 
 ## Compute
 Measured with `python -m fab.timing` (10 standard real 30-epoch runs; RESEARCH_LOG 2026-11-27). Rates measured
-with `colab usage`: T4 1.24 CU/h, L4 2.33 CU/h. GPU-hours used so far: about 1.2 (Phase 0 timing and checks).
+with `colab usage`: T4 1.24 CU/h, L4 2.33 CU/h. GPU-hours used so far: about 10.2 (Phase 0 timing and checks about 1.2; the study 8.96 T4-hours, about 11 CU).
 
 | Setting | s per run (steady) | w1 (~512 runs) | w2 (~512 runs) | w3 (~758 runs) | Whole study | Compute units | Runs per CU |
 |---|---|---|---|---|---|---|---|
@@ -55,11 +64,22 @@ need one extension pilot). Best value: T4 at --parallel 3 (171 runs per CU); wor
 The whole study fits well under SPEC section 7's 40 GPU-hour limit; no seed cuts needed.
 
 ## Latest findings
-None: no study runs yet.
+- The FA gap to BP grows as the bottleneck narrows: by 0.42 points (MNIST) and 0.50 points (Fashion-MNIST)
+  from k = 256 to k = 8, both intervals above zero; at k = 2 it reaches 6.2 points (MNIST, FA). H1 supported (T1, T2, T11).
+- H2 refuted, in the opposite direction: at k <= 16, FA keeps *more* alignment than DFA in layers 1-2
+  (M1 higher by 0.13 and 0.12 on MNIST and Fashion-MNIST, intervals 0.08-0.17) (T3, T11).
+- Layer-1 alignment falls with depth for both FA and DFA on both datasets (L = 12 vs L = 2). H3 supported (T6, T11).
+- Random feedback stays far above the untrained-hidden-layer baseline even at k = 2 (48-69 points) and L = 12
+  (6-10 points). H4 refuted (T1, T5, T11).
+- The mask ablation (H5) is inconclusive: gap growth of 0.13-0.16 points with intervals spanning zero, 3 seeds (T8, T11).
 
 ## Blockers and open questions for the project owner
 1. Share the Drive submissions folder with the team and give its link for WORKER_GUIDE.md.
+2. The w3 checkpoint zip (`w3_ckpts_20261129T053913Z.zip`, on Drive in `MyDrive/fa-bottleneck-runs/w3/submit/`)
+   did not download at the end of the run. Not needed for the tables; copy it into `submissions/w3/` when C: has room.
+3. Extra Tier 1 seeds (5-9, SPEC section 15) are not needed: no Tier 1 verdict is borderline. H5 is
+   inconclusive with 3 seeds; more seeds there would go beyond the spec and are the owner's call.
 
 ## Next steps
-1. Phase 1 hand-off: each worker passes `fab check` (the Colab notebook does it every session) at v1.0.2 and `fab check`.
-2. Phase 2: start the sweeps. Lead: `fab colab start --worker all` from WSL (WORKER_GUIDE section 4); teammates: the Colab notebook.
+1. Phase 3: write the dossier prose (report/prose/) from the tables and figures, and check it against them.
+2. Phase 4: the paper, from the dossier.

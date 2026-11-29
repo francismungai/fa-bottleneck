@@ -292,3 +292,36 @@ Only src/fab/colab.py changed (with tests); released as v1.0.2.
 ### 2026-11-28 DEVIATION (update): the release tag is v1.0.2
 The DEVIATION above (v1.0.1 instead of v1.0) now applies to v1.0.2, tagged for D-33 before any study run.
 v1.0 and v1.0.1 stay on GitHub, superseded; `fab collect` accepts only the tag in assignments/RELEASE.
+
+### 2026-11-29 OBSERVATION: the whole study finished in one T4 session
+`fab colab start --worker all --parallel 2 --hours 10 --gpu T4` at v1.0.2 ran from 2026-11-28 20:40 to
+2026-11-29 05:38 UTC (8.96 h, about 11 compute units): 1,774 runs, 1,769 ok, 5 diverged, 0 failed, 0 left.
+The planned count grew from 1,738 at the first poll to 1,774 as learning-rate extension pilots were added.
+All five diverged runs are seed-100 learning-rate pilots in ablation 4b (ReLU): BP at 0.3 and DFA at 0.03,
+0.1 and 0.3 for BN-256, DFA at 0.01 for BN-32. Mean speed about 198 runs per hour, slower in Tier 2 (deep
+networks, 55-63 s per run at --parallel 2) than in Tier 1 (36-45 s).
+
+### 2026-11-29 FAILURE: one checkpoint zip did not download at the end of the run
+At the end of the session, 5 of the 6 zips downloaded into `submissions/`; `colab download` of
+`w3_ckpts_20261129T053913Z.zip` failed twice with no error message, and the runtime was released as designed
+(D-33). The zip is intact on Drive (`MyDrive/fa-bottleneck-runs/w3/submit/`). The results zips, which hold
+everything the tables need, all downloaded, so collect and merge were not affected. To be copied into
+`submissions/w3/` by hand, or with `fab colab pull`.
+
+### 2026-11-29 OBSERVATION: collect and merge
+`fab collect submissions/`: 5 zips, 1,774 runs added, 1,162 checkpoint files indexed, 0 rejected,
+0 conflicts. `fab merge`: every planned run present exactly once; 14 tables, 11 figures and the dossier
+written. The laptop's C: drive (which holds the WSL disk image) was down to 314 MB free before merge; the
+owner freed space first. Checkpoint zips are 1.7 GB each, so keep them off C: or check space before copying.
+
+### 2026-11-29 BUG fix (analysis only): overall rows of T11 showed the rule as the statistic
+The OVERALL rows of hypotheses.csv put the support rule ("supported on both datasets") in the `statistic`
+column, so a refuted hypothesis read "supported on both datasets | refuted". The column now reads
+"rule: ...". Labels only: no verdict, number or run changed; aggregate.py only, no release needed (runs are
+unaffected and `fab merge` is run by the lead from main).
+
+### 2026-11-29 DECISION D-34: no extra Tier 1 seeds
+SPEC section 15 allows seeds 5-9 for Tier 1 only if a key verdict is borderline. No Tier 1 verdict is:
+H1's intervals exclude zero on both datasets (lower ends 0.10 and 0.14 points), H2 and H4 are refuted by
+wide margins, and H3 is supported with intervals far from zero. H5 is inconclusive, but it comes from Tier 4,
+which the rule does not cover; adding seeds there would be a departure from the spec and is left to the owner.
