@@ -388,7 +388,7 @@ def hypotheses(R: pd.DataFrame, P: pd.DataFrame) -> pd.DataFrame:
         return v
 
     def overall(h, verdicts, rule):
-        rows.append({"hypothesis": h, "cell": "OVERALL", "statistic": rule, "n": None, "mean": None,
+        rows.append({"hypothesis": h, "cell": "OVERALL", "statistic": f"rule: {rule}", "n": None, "mean": None,
                      "ci_lo": None, "ci_hi": None, "verdict": combine(verdicts)})
 
     datasets = sorted(M["dataset"].unique()) if len(M) else []
@@ -435,7 +435,7 @@ def hypotheses(R: pd.DataFrame, P: pd.DataFrame) -> pd.DataFrame:
     v4 = sub.values()
     h4 = ("supported" if "supported" in v4 else "refuted" if all(v == "refuted" for v in v4)
           else "insufficient data" if all(v == "insufficient data" for v in v4) else "inconclusive")
-    rows.append({"hypothesis": "H4", "cell": "OVERALL", "statistic": "supported at k=2 or at L=12", "n": None,
+    rows.append({"hypothesis": "H4", "cell": "OVERALL", "statistic": "rule: supported at k=2 or at L=12", "n": None,
                  "mean": None, "ci_lo": None, "ci_hi": None, "verdict": h4})
     # H5
     vs = []
