@@ -4,6 +4,7 @@ Main tables T1-T11 plus supplementary tables used by figures (DECISION D-19):
   S1 t1_alignment_curves.csv  M1 over training steps (F4)
   S2 t1_val_curves.csv        validation curves (F11)
   S3 pca_baseline.csv         PCA reconstruction error (T7, F8; DECISION D-18)
+  S4 frozen_ae_optimum.csv    least-squares optimum of the Frozen autoencoder (T7, F8; DECISION D-35)
 Accuracies are in percent; gaps are in accuracy points. Diverged and failed runs are excluded
 from means and counted in n_excluded. Alignment values with ref_floor = true are excluded.
 """
@@ -262,6 +263,49 @@ def pca_baseline(ks=(256, 128, 64, 32, 16, 8, 4, 2), datasets=("mnist", "fmnist"
     return T
 
 
+def frozen_ae_optimum(ks=(256, 128, 64, 32, 16, 8, 4, 2), datasets=("mnist", "fmnist"), seeds=(0, 1, 2),
+                      path: Path | None = None, recompute: bool = False) -> pd.DataFrame:
+    """Best test MSE a Frozen autoencoder could reach (DECISION D-35). Frozen trains only the output
+    layer, a linear map from the fixed last hidden layer, so its optimum is the least-squares fit on
+    the training split. The hidden layers are the seeded initial weights, rebuilt here from the seed
+    exactly as a run builds them; no run file is needed."""
+    path = Path(path or paths.TABLES_DIR / "frozen_ae_optimum.csv")
+    if path.exists() and not recompute:
+        return pd.read_csv(path)
+    import torch
+
+    from . import data as datamod
+    from .models import MLP, parse_arch
+
+    rows = []
+    for ds in datasets:
+        d = datamod.load(ds, dtype=torch.float64)
+        for k in ks:
+            vals = []
+            for s in seeds:
+                net = MLP(parse_arch(f"ae-k{k}"), s)  # float32, as in the runs
+                W = [w.detach().double() for w in net.W]
+                b = [x.detach().double() for x in net.b]
+
+                def feats(x):
+                    h = x
+                    for l in range(len(W) - 1):
+                        h = torch.tanh(h @ W[l].T + b[l])
+                    return torch.cat([h, torch.ones(h.shape[0], 1, dtype=h.dtype)], 1)
+
+                H, Ht = feats(d.train_x), feats(d.test_x)
+                A = H.T @ H + 1e-8 * torch.eye(H.shape[1], dtype=H.dtype)
+                coef = torch.linalg.solve(A, H.T @ d.train_x)
+                vals.append(float(((Ht @ coef - d.test_x) ** 2).mean()))
+            dd = describe(vals)
+            rows.append({"dataset": ds, "k": k, "n": dd["n"], "frozen_opt_test_mse": dd["mean"],
+                         "frozen_opt_test_mse_sd": dd["sd"]})
+    T = pd.DataFrame(rows)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fileio.write_text(path, T.to_csv(index=False))
+    return T
+
+
 # ---------------------------------------------------------------- learning rates and inventory
 _CTX: dict = {}
 
@@ -487,6 +531,7 @@ TABLES = {
     "T5": "t2_depth.csv", "T6": "t2_alignment.csv", "T7": "t3_autoencoder.csv", "T8": "t4_ablations.csv",
     "T9": "learning_rates.csv", "T10": "run_inventory.csv", "T11": "hypotheses.csv",
     "S1": "t1_alignment_curves.csv", "S2": "t1_val_curves.csv", "S3": "pca_baseline.csv",
+    "S4": "frozen_ae_optimum.csv",
 }
 
 
@@ -512,7 +557,9 @@ def build_all(raw: Path | None = None, out: Path | None = None, say=print, with_
     tabs["T5"] = perf_table(main_runs(R, "t2"), "L")
     tabs["T6"] = alignment_table(P, "t2", "L", full=False)
     pca = pca_baseline(path=out / "pca_baseline.csv") if with_pca else pd.DataFrame()
-    t7 = perf_table(main_runs(R, "t3"), "k", metric="test_loss", higher_better=False)
+    has_t3 = len(R) and (R["tier"] == "t3").any()
+    fopt = (frozen_ae_optimum(path=out / "frozen_ae_optimum.csv") if with_pca and has_t3 else pd.DataFrame())
+    t7 =perf_table(main_runs(R, "t3"), "k", metric="test_loss", higher_better=False)
     if len(t7):
         t7 = t7.drop(columns=[c for c in t7.columns if c.startswith("util_")], errors="ignore")
         fr = t7[t7["method"] == "frozen"][["dataset", "k", "test_loss_mean"]].rename(
@@ -521,6 +568,8 @@ def build_all(raw: Path | None = None, out: Path | None = None, say=print, with_
         t7 = t7.merge(fr, on=["dataset", "k"], how="left")
         if len(pca):
             t7 = t7.merge(pca, on=["dataset", "k"], how="left")
+        if len(fopt):
+            t7 = t7.merge(fopt[["dataset", "k", "frozen_opt_test_mse"]], on=["dataset", "k"], how="left")
     tabs["T7"] = t7
     t8 = perf_table(main_runs(R, "t4"), "setting")
     tabs["T8"] = t8
@@ -530,6 +579,7 @@ def build_all(raw: Path | None = None, out: Path | None = None, say=print, with_
     tabs["S1"] = alignment_curves(P)
     tabs["S2"] = val_curves(E)
     tabs["S3"] = pca
+    tabs["S4"] = fopt
     for tid, T in tabs.items():
         _write(T, TABLES[tid], out)
     # run-level table used by the dossier's reproducibility appendix

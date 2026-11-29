@@ -313,13 +313,18 @@ def f8(t, out, made):
         if "pca_test_mse" in T:
             P = T[(T["dataset"] == d)].drop_duplicates("k").sort_values("k")
             a.plot(P["k"], P["pca_test_mse"], color="#111111", ls=(0, (6, 2)), lw=1.2, label="PCA (best linear)")
+        if "frozen_opt_test_mse" in T:
+            P = T[(T["dataset"] == d)].drop_duplicates("k").sort_values("k")
+            a.plot(P["k"], P["frozen_opt_test_mse"], color=STYLE["frozen"]["color"], ls=(0, (3, 1, 1, 1, 1, 1)), lw=1.4,
+                   label="Frozen, least-squares optimum")
         _log2_axis(a, T["k"])
         _tag(a, _ds_name(d))
         a.set_xlabel("Bottleneck width k (units)")
         a.set_ylabel("Test reconstruction MSE")
     _legend(ax, loc="upper right")
     _save(fig, "F8", "Autoencoder test reconstruction error against bottleneck width k for each method, with the PCA "
-          "baseline (best possible linear autoencoder); mean over seeds with a one-SD band.",
+          "baseline (best possible linear autoencoder) and the least-squares optimum of the Frozen decoder (grey dash-dot line); "
+          "mean over seeds with a one-SD band.",
           "T7 (results/tables/t3_autoencoder.csv)", out, made)
 
 
