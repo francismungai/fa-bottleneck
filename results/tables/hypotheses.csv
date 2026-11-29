@@ -21,6 +21,6 @@ H4,L=12/fmnist/fa,test accuracy minus Frozen (points); supported if the 95% inte
 H4,L=12/fmnist/dfa,test accuracy minus Frozen (points); supported if the 95% interval is entirely below 2,5,8,7.35451,8.64549,refuted
 H4,L=12 (all cells),combined,,,,,refuted
 H4,OVERALL,rule: supported at k=2 or at L=12,,,,,refuted
-H5,mnist/fa,gap to masked BP at m=4 minus gap at m=256 (points),3,0.163333,-0.038988,0.365655,inconclusive
-H5,mnist/dfa,gap to masked BP at m=4 minus gap at m=256 (points),3,0.133333,-0.1276,0.394266,inconclusive
+H5,mnist/fa,gap to masked BP at m=4 minus gap at m=256 (points),8,0.0375,-0.147602,0.222602,inconclusive
+H5,mnist/dfa,gap to masked BP at m=4 minus gap at m=256 (points),8,-0.03375,-0.232843,0.165343,inconclusive
 H5,OVERALL,rule: supported for FA and DFA,,,,,inconclusive
