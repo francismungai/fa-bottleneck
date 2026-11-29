@@ -394,3 +394,13 @@ well: 60 runs at the learning rates already chosen. Only configs/t4.yaml changed
 planner are identical to v1.1, so `assignments/RERUN_v1.2.yaml` keeps v1.1 and v1.0.2 runs valid and lists
 nothing to redo. 4b-4d keep 3 seeds. Each seed draws its own unit mask (stream 3000 + seed), so the extra
 seeds also sample more masks.
+
+### 2026-11-29 OBSERVATION: correction to D-35
+D-35 says FA beats the Frozen least-squares optimum "at every width except k <= 4, where they are about equal".
+Precisely (T7, S4): FA is better at every width except MNIST k = 2 (0.6602 vs 0.6609) and Fashion-MNIST k = 4
+(0.4192 vs 0.4173), where the two are within 0.002; at MNIST k = 4 and Fashion-MNIST k = 2 FA is clearly better.
+
+### 2026-11-29 OBSERVATION: correction about the diverged ReLU pilots
+The v1.1 DEVIATION entry describes ablation 4b DFA k = 4 as "48 +/- 14 % with four diverged pilots". That is
+wrong: the five diverged pilots (T9) are BP at 0.3 and DFA at 0.03, 0.1 and 0.3 for BN-256-ReLU, and DFA at
+0.01 for BN-32-ReLU. All pilots of DFA BN-4-ReLU finished normally; that configuration is poor at every rate.

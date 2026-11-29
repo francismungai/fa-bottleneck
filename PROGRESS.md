@@ -73,7 +73,7 @@ The whole study fits well under SPEC section 7's 40 GPU-hour limit; no seed cuts
 - Random feedback stays far above the untrained-hidden-layer baseline even at k = 2 (48-69 points) and L = 12
   (6-10 points). H4 refuted (T1, T5, T11).
 - Autoencoders: DFA reconstructs worse than the best possible untrained-hidden-layer network (least-squares
-  Frozen optimum) at k = 4-32 (MNIST) and 8-64 (Fashion-MNIST); FA beats it except at k <= 4 (T7, D-35).
+  Frozen optimum) at k = 4-32 (MNIST) and 8-64 (Fashion-MNIST); FA beats it except at MNIST k = 2 and Fashion-MNIST k = 4, where they tie (T7, D-35).
 - The mask ablation (H5) is inconclusive: gap growth of 0.13-0.16 points with intervals spanning zero, 3 seeds (T8, T11).
 
 ## Blockers and open questions for the project owner
