@@ -1,0 +1,27 @@
+{
+  "run_id": "t2__mnist__d-8__bp__lr0.03__s1",
+  "status": "ok",
+  "kind": "classifier",
+  "selection_metric": "val_acc",
+  "epochs_completed": 30,
+  "steps": 11730,
+  "best_epoch": 24,
+  "best": {
+    "val_loss": 0.10028675943613052,
+    "val_acc": 0.9827,
+    "test_loss": 0.09205912612378597,
+    "test_acc": 0.9809
+  },
+  "final": {
+    "val_loss": 0.10616879910230637,
+    "val_acc": 0.9823,
+    "test_loss": 0.09308551251888275,
+    "test_acc": 0.9811
+  },
+  "train_seconds": 54.50357270399945,
+  "end_of_training_seconds": 6.198483553000187,
+  "total_seconds": 60.70209757699922,
+  "device": "Tesla T4",
+  "error": null,
+  "end_time": "2026-11-29T00:17:51Z"
+}

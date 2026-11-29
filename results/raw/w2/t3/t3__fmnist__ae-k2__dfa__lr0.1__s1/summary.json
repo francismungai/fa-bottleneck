@@ -1,0 +1,27 @@
+{
+  "run_id": "t3__fmnist__ae-k2__dfa__lr0.1__s1",
+  "status": "ok",
+  "kind": "autoencoder",
+  "selection_metric": "val_loss",
+  "epochs_completed": 30,
+  "steps": 11730,
+  "best_epoch": 1,
+  "best": {
+    "val_loss": 0.426137775182724,
+    "val_acc": null,
+    "test_loss": 0.42423439025878906,
+    "test_acc": null
+  },
+  "final": {
+    "val_loss": 0.48297272622585297,
+    "val_acc": null,
+    "test_loss": 0.4797841012477875,
+    "test_acc": null
+  },
+  "train_seconds": 25.53592432899677,
+  "end_of_training_seconds": 0.02824765199693502,
+  "total_seconds": 25.564208100997348,
+  "device": "Tesla T4",
+  "error": null,
+  "end_time": "2026-11-29T03:31:59Z"
+}

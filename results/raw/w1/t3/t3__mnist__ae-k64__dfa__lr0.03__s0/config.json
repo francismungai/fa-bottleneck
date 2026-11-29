@@ -1,0 +1,54 @@
+{
+  "run_id": "t3__mnist__ae-k64__dfa__lr0.03__s0",
+  "worker": "w1",
+  "tier": "t3",
+  "family": "ae",
+  "dataset": "mnist",
+  "arch": "ae-k64",
+  "kind": "autoencoder",
+  "sizes": [
+    784,
+    256,
+    64,
+    256,
+    784
+  ],
+  "activation": "tanh",
+  "init": "glorot_uniform",
+  "feedback_init": "glorot_uniform",
+  "mask_layer": null,
+  "mask_m": null,
+  "method": "dfa",
+  "optimizer": "sgd",
+  "lr": 0.03,
+  "momentum": 0.9,
+  "seed": 0,
+  "pilot": false,
+  "phase": "main",
+  "epochs": 30,
+  "batch_size": 128,
+  "probe_steps": [
+    0,
+    10,
+    30,
+    100,
+    300,
+    1000
+  ],
+  "probes": true,
+  "readout": {
+    "lr": 0.001,
+    "batch": 256,
+    "epochs": 20,
+    "enabled": false
+  },
+  "save_init": true,
+  "streams": {
+    "init": 0,
+    "feedback": 1000,
+    "data": 2000,
+    "mask": null,
+    "readout": 5000
+  },
+  "train_subset": null
+}

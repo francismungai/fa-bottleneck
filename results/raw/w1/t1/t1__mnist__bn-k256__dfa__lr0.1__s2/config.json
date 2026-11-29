@@ -1,0 +1,55 @@
+{
+  "run_id": "t1__mnist__bn-k256__dfa__lr0.1__s2",
+  "worker": "w1",
+  "tier": "t1",
+  "family": "bn",
+  "dataset": "mnist",
+  "arch": "bn-k256",
+  "kind": "classifier",
+  "sizes": [
+    784,
+    256,
+    256,
+    256,
+    256,
+    10
+  ],
+  "activation": "tanh",
+  "init": "glorot_uniform",
+  "feedback_init": "glorot_uniform",
+  "mask_layer": null,
+  "mask_m": null,
+  "method": "dfa",
+  "optimizer": "sgd",
+  "lr": 0.1,
+  "momentum": 0.9,
+  "seed": 2,
+  "pilot": false,
+  "phase": "main",
+  "epochs": 30,
+  "batch_size": 128,
+  "probe_steps": [
+    0,
+    10,
+    30,
+    100,
+    300,
+    1000
+  ],
+  "probes": true,
+  "readout": {
+    "lr": 0.001,
+    "batch": 256,
+    "epochs": 20,
+    "enabled": true
+  },
+  "save_init": false,
+  "streams": {
+    "init": 2,
+    "feedback": 1002,
+    "data": 2002,
+    "mask": null,
+    "readout": 5002
+  },
+  "train_subset": null
+}

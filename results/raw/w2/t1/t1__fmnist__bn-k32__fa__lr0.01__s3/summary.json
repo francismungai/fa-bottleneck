@@ -1,0 +1,27 @@
+{
+  "run_id": "t1__fmnist__bn-k32__fa__lr0.01__s3",
+  "status": "ok",
+  "kind": "classifier",
+  "selection_metric": "val_acc",
+  "epochs_completed": 30,
+  "steps": 11730,
+  "best_epoch": 27,
+  "best": {
+    "val_loss": 0.3283381462097168,
+    "val_acc": 0.8851,
+    "test_loss": 0.36575421690940857,
+    "test_acc": 0.8752
+  },
+  "final": {
+    "val_loss": 0.33028699457645416,
+    "val_acc": 0.8832,
+    "test_loss": 0.36792030930519104,
+    "test_acc": 0.8749
+  },
+  "train_seconds": 37.48455767299856,
+  "end_of_training_seconds": 6.2126956900010555,
+  "total_seconds": 43.69729336299861,
+  "device": "Tesla T4",
+  "error": null,
+  "end_time": "2026-11-28T22:51:36Z"
+}

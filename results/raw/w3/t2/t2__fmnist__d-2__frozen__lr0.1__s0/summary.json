@@ -1,0 +1,27 @@
+{
+  "run_id": "t2__fmnist__d-2__frozen__lr0.1__s0",
+  "status": "ok",
+  "kind": "classifier",
+  "selection_metric": "val_acc",
+  "epochs_completed": 30,
+  "steps": 11730,
+  "best_epoch": 18,
+  "best": {
+    "val_loss": 0.4361359179019928,
+    "val_acc": 0.8486,
+    "test_loss": 0.4731491655111313,
+    "test_acc": 0.8381
+  },
+  "final": {
+    "val_loss": 0.44076378643512726,
+    "val_acc": 0.8431,
+    "test_loss": 0.4814366549253464,
+    "test_acc": 0.8312
+  },
+  "train_seconds": 22.51160107299802,
+  "end_of_training_seconds": 6.472169477001444,
+  "total_seconds": 28.983814552000695,
+  "device": "Tesla T4",
+  "error": null,
+  "end_time": "2026-11-29T01:05:29Z"
+}

@@ -1,0 +1,17 @@
+dataset,k,pca_test_mse
+mnist,256,0.0146081
+mnist,128,0.0443689
+mnist,64,0.0954098
+mnist,32,0.177454
+mnist,16,0.283236
+mnist,8,0.394849
+mnist,4,0.505069
+mnist,2,0.586977
+fmnist,256,0.0240239
+fmnist,128,0.0507515
+fmnist,64,0.0833355
+fmnist,32,0.121668
+fmnist,16,0.164271
+fmnist,8,0.213745
+fmnist,4,0.294059
+fmnist,2,0.370322

@@ -1,0 +1,27 @@
+{
+  "run_id": "t4__mnist__bn-k32-relu__dfa__lr0.01__s100",
+  "status": "diverged",
+  "kind": "classifier",
+  "selection_metric": "val_acc",
+  "epochs_completed": 7,
+  "steps": 3000,
+  "best_epoch": 7,
+  "best": {
+    "val_loss": 2.438452570805018e+34,
+    "val_acc": 0.8409,
+    "test_loss": 2.479790669257861e+34,
+    "test_acc": 0.8417
+  },
+  "final": {
+    "val_loss": 2.438452570805018e+34,
+    "val_acc": 0.8409,
+    "test_loss": 2.479790669257861e+34,
+    "test_acc": 0.8417
+  },
+  "train_seconds": 9.219310239997867,
+  "end_of_training_seconds": 0.012413881999236764,
+  "total_seconds": 9.231745360997593,
+  "device": "Tesla T4",
+  "error": null,
+  "end_time": "2026-11-29T04:18:24Z"
+}

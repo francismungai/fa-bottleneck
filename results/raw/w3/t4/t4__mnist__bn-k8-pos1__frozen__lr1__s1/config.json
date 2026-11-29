@@ -1,0 +1,55 @@
+{
+  "run_id": "t4__mnist__bn-k8-pos1__frozen__lr1__s1",
+  "worker": "w3",
+  "tier": "t4",
+  "family": "4d-position",
+  "dataset": "mnist",
+  "arch": "bn-k8-pos1",
+  "kind": "classifier",
+  "sizes": [
+    784,
+    8,
+    256,
+    256,
+    256,
+    10
+  ],
+  "activation": "tanh",
+  "init": "glorot_uniform",
+  "feedback_init": "glorot_uniform",
+  "mask_layer": null,
+  "mask_m": null,
+  "method": "frozen",
+  "optimizer": "sgd",
+  "lr": 1.0,
+  "momentum": 0.9,
+  "seed": 1,
+  "pilot": false,
+  "phase": "main",
+  "epochs": 30,
+  "batch_size": 128,
+  "probe_steps": [
+    0,
+    10,
+    30,
+    100,
+    300,
+    1000
+  ],
+  "probes": true,
+  "readout": {
+    "lr": 0.001,
+    "batch": 256,
+    "epochs": 20,
+    "enabled": true
+  },
+  "save_init": false,
+  "streams": {
+    "init": 1,
+    "feedback": 1001,
+    "data": 2001,
+    "mask": null,
+    "readout": 5001
+  },
+  "train_subset": null
+}

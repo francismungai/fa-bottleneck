@@ -1,0 +1,17 @@
+{
+  "run_id": "t4__mnist__bn-k256-relu__dfa__lr0.03__s100",
+  "status": "diverged",
+  "kind": "classifier",
+  "selection_metric": "val_acc",
+  "epochs_completed": 0,
+  "steps": 150,
+  "best_epoch": null,
+  "best": null,
+  "final": null,
+  "train_seconds": 0.5107542869991448,
+  "end_of_training_seconds": 0.01303824199931114,
+  "total_seconds": 0.5237975630006986,
+  "device": "Tesla T4",
+  "error": null,
+  "end_time": "2026-11-29T04:07:40Z"
+}

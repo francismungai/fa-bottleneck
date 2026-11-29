@@ -1,0 +1,5 @@
+dataset,method,k_star,gap_mean,gap_lo,gap_hi,n,widths_tested
+fmnist,fa,4,2.172,1.15454,3.18946,5,8
+fmnist,dfa,4,2.048,1.55481,2.54119,5,8
+mnist,fa,2,6.152,5.17773,7.12627,5,8
+mnist,dfa,4,5,3.6307,6.3693,5,8

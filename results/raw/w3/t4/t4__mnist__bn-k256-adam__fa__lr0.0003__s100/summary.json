@@ -1,0 +1,27 @@
+{
+  "run_id": "t4__mnist__bn-k256-adam__fa__lr0.0003__s100",
+  "status": "ok",
+  "kind": "classifier",
+  "selection_metric": "val_acc",
+  "epochs_completed": 30,
+  "steps": 11730,
+  "best_epoch": 26,
+  "best": {
+    "val_loss": 0.14604900032281876,
+    "val_acc": 0.9711,
+    "test_loss": 0.1242048554122448,
+    "test_acc": 0.9724
+  },
+  "final": {
+    "val_loss": 0.15935522317886353,
+    "val_acc": 0.9688,
+    "test_loss": 0.12980195879936218,
+    "test_acc": 0.9703
+  },
+  "train_seconds": 44.31307644200206,
+  "end_of_training_seconds": 0.0231484130017634,
+  "total_seconds": 44.33626356899913,
+  "device": "Tesla T4",
+  "error": null,
+  "end_time": "2026-11-29T04:36:50Z"
+}

@@ -1,0 +1,3 @@
+[2026-11-29T04:04:31Z] start t4__mnist__bn-k256-relu__bp__lr0.3__s100 on Tesla T4 (release v1.0.2)
+[2026-11-29T04:04:32Z] diverged at step 50 (epoch 1)
+[2026-11-29T04:04:32Z] end status=diverged total 0.2s
