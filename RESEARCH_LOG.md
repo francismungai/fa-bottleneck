@@ -325,3 +325,31 @@ SPEC section 15 allows seeds 5-9 for Tier 1 only if a key verdict is borderline.
 H1's intervals exclude zero on both datasets (lower ends 0.10 and 0.14 points), H2 and H4 are refuted by
 wide margins, and H3 is supported with intervals far from zero. H5 is inconclusive, but it comes from Tier 4,
 which the rule does not cover; adding seeds there would be a departure from the spec and is left to the owner.
+
+### 2026-11-29 OBSERVATION: negative alignment after the bottleneck at k = 2 is real, not a probe bug
+At k = 2, FA's final gradient cosine in hidden layer 4 (the 256-unit layer after the bottleneck) is negative
+on average (-0.14 MNIST, -0.29 Fashion-MNIST; T3), varying by seed from -0.65 to +0.14, while DFA's is positive.
+FA's weight alignment for that layer (W5 against FB5) stays low (about 0.1-0.2) and drifts toward zero on
+Fashion-MNIST, where DFA's grows to about 0.2-0.4. Checked independently: for three saved checkpoints (FA k = 2,
+DFA k = 2, FA k = 256; MNIST, seed 2) M1 was recomputed with autograd for BP and hand-written FA/DFA deltas,
+without fab.rules or fab.metrics. All 12 layer values match the logged ones to 4 decimals, including -0.648.
+A likely reason, for the dossier to examine: with a 2-unit input, layer 4's activity can only change through
+the bottleneck, which FA trains through FB4 rather than W4, so layer 4's changes do not follow its own
+feedback direction.
+
+### 2026-11-29 DEVIATION: learning-rate extension repeated up to 3 times (release v1.1)
+SPEC section 6 extends the local grid once when the pick is at an edge (D-06). In the finished study, 30 of
+220 configurations still had their chosen rate at the edge of the tried range after that one step, so their
+rate may be under-tuned: 15 Frozen baselines (13 of them autoencoders, all at the top rate tried, 3.0; also
+MNIST BN-32 and D-12); nine FA/DFA cells (Tier 1: MNIST DFA k = 2, 8, 64, MNIST FA k = 4, Fashion-MNIST FA
+k = 2; Tier 3: MNIST DFA k = 2 and 64, Fashion-MNIST FA k = 2 and 4); and six Tier 4 cells (4a DFA m = 4; 4b DFA k = 4, whose result was
+48 +/- 14 % with four diverged pilots; 4c FA and DFA k = 4; 4d BP and FA at position 1). The owner asked to
+address this. From v1.1 the extension repeats in the same direction while the newest rate is still the best,
+up to `lr_extensions: 3` steps (configs/defaults.yaml; a diverged pilot ranks worst, so a run of divergence
+ends it). Configurations whose pick was already inside the tried range are unaffected, so 190 of 220
+selections and all their runs stand. Where a configuration's chosen rate changes, its main runs are rerun at
+the new rate and `fab collect` moves the old ones to `results/archive/superseded-lr/` so the two rates never
+mix in a table (`archive_superseded`, pack.py). The training code (train, rules, models, metrics, data,
+sweep) is identical to v1.0.2, so v1.0.2 runs stay valid: `assignments/RERUN_v1.1.yaml` marks v1.0.2 as
+superseded-compatible (D-24) and redoes one run, `t1__mnist__bn-k256__fa__lr0.03__s0`, as a check that
+v1.1 reproduces it exactly. At most 30 x 3 pilots plus the reruns: about 100-190 runs.

@@ -1,0 +1,7 @@
+# v1.1: wider learning-rate extension (RESEARCH_LOG 2026-11-29 DEVIATION). Training code is unchanged
+# from v1.0.2, so v1.0.2 runs stay valid. One v1.0.2 run is redone at v1.1 as a reproducibility
+# check: its results must match the v1.0.2 copy exactly.
+release: v1.1
+supersedes: v1.0.2
+runs:
+  - t1__mnist__bn-k256__fa__lr0.03__s0
