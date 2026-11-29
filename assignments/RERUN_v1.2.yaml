@@ -1,0 +1,5 @@
+# v1.2: ablation 4a gets seeds 3-7 for H5 (RESEARCH_LOG 2026-11-29 DEVIATION). Only configs/t4.yaml changed;
+# training code is unchanged, so v1.1 (and, through RERUN_v1.1.yaml, v1.0.2) runs stay valid. Nothing to redo.
+release: v1.2
+supersedes: v1.1
+runs: []

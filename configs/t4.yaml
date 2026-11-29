@@ -11,7 +11,7 @@ families:
     reference: bn-k256-mask256
     methods: [bp, fa, dfa]
     reference_grid: [0.3, 0.1, 0.03, 0.01, 0.003, 0.001]
-    seeds: [0, 1, 2]
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7]   # SPEC: 3 seeds; 8 from v1.2 for H5 (DEVIATION 2026-11-29)
   - name: 4b-relu
     datasets: [mnist]
     archs: [bn-k256-relu, bn-k32-relu, bn-k4-relu]

@@ -385,3 +385,12 @@ on those ill-conditioned features. T7 keeps the SPEC's SGD-trained Frozen baseli
 baseline, D-18; dash-dot line in F8). Against this stricter reference, DFA autoencoders are worse than the
 best untrained-hidden-layer network at k = 4-32 (MNIST) and k = 8-64 (Fashion-MNIST); FA is better at every
 width except k <= 4, where they are about equal. No hypothesis uses Tier 3, so no verdict changes.
+
+### 2026-11-29 DEVIATION: ablation 4a run with 8 seeds instead of 3 (release v1.2)
+SPEC section 7 gives Tier 4 three seeds, and section 15 allows extra seeds only for Tier 1. H5, which is the
+test of RQ5, came out inconclusive with 3 seeds (gap growth from m = 256 to m = 4: FA +0.16, DFA +0.13 points,
+intervals spanning zero). At the owner's request, 4a (all four m values, BP, FA and DFA) gets seeds 3-7 as
+well: 60 runs at the learning rates already chosen. Only configs/t4.yaml changed; the training code and the
+planner are identical to v1.1, so `assignments/RERUN_v1.2.yaml` keeps v1.1 and v1.0.2 runs valid and lists
+nothing to redo. 4b-4d keep 3 seeds. Each seed draws its own unit mask (stream 3000 + seed), so the extra
+seeds also sample more masks.

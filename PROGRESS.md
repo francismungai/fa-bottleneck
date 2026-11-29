@@ -84,5 +84,6 @@ The whole study fits well under SPEC section 7's 40 GPU-hour limit; no seed cuts
    inconclusive with 3 seeds; more seeds there would go beyond the spec and are the owner's call.
 
 ## Next steps
-1. Phase 3: write the dossier prose (report/prose/) from the tables and figures, and check it against them.
-2. Phase 4: the paper, from the dossier.
+1. v1.2: seeds 3-7 for ablation 4a (H5), 60 runs on one T4; then collect and merge.
+2. Phase 3: write the dossier prose (report/prose/) from the tables and figures, and check it against them.
+3. Phase 4: the paper, from the dossier.
